@@ -163,7 +163,7 @@ export class PCBViewer {
 
     const ctx = this.ctx;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = "#06090f";
+    ctx.fillStyle = "#04150c";
     ctx.fillRect(0, 0, rect.width, rect.height);
 
     if (!this.data) {
@@ -198,16 +198,16 @@ export class PCBViewer {
       }
     }
 
-    // 2. Substrate & Edge.Cuts
+    // 2. Substrate & Edge.Cuts (JLC Solder-Mask Emerald + ENIG Gold Outline)
     if (this.layers.edge) {
-      ctx.fillStyle = "#0e221b";
+      ctx.fillStyle = "#0d4a2b";
       ctx.fillRect(toX(0), toY(0), t.bw * t.scale, t.bh * t.scale);
-      ctx.strokeStyle = "#f59e0b";
-      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = "#eab308";
+      ctx.lineWidth = 2.0;
       ctx.strokeRect(toX(0), toY(0), t.bw * t.scale, t.bh * t.scale);
 
       // Dimensions label
-      ctx.fillStyle = "#fbbf24";
+      ctx.fillStyle = "#f5c451";
       ctx.font = "11px monospace";
       ctx.textAlign = "left";
       ctx.fillText(`${t.bw} × ${t.bh} mm`, toX(0) + 4, toY(0) - 6);
@@ -259,13 +259,13 @@ export class PCBViewer {
       const cy = toY(c.y);
 
       if (this.layers.silk) {
-        ctx.fillStyle = isSelected ? "rgba(59, 130, 246, 0.22)" : (isHovered ? "rgba(255, 255, 255, 0.1)" : "rgba(15, 23, 42, 0.55)");
-        ctx.strokeStyle = isSelected ? "#60a5fa" : (isHovered ? "#fef08a" : "#cbd5e1");
-        ctx.lineWidth = isSelected || isHovered ? 2 : 1.1;
+        ctx.fillStyle = isSelected ? "rgba(234, 179, 8, 0.22)" : (isHovered ? "rgba(255, 255, 255, 0.12)" : "rgba(7, 36, 21, 0.58)");
+        ctx.strokeStyle = isSelected ? "#f5c451" : (isHovered ? "#fde047" : "#f8fafc");
+        ctx.lineWidth = isSelected || isHovered ? 2.2 : 1.1;
         ctx.fillRect(cx - cw / 2, cy - ch / 2, cw, ch);
         ctx.strokeRect(cx - cw / 2, cy - ch / 2, cw, ch);
 
-        ctx.fillStyle = isSelected ? "#93c5fd" : "#f8fafc";
+        ctx.fillStyle = isSelected ? "#fde047" : "#f8fafc";
         ctx.font = `bold ${Math.max(9, Math.min(13, 1.5 * t.scale))}px monospace`;
         ctx.textAlign = "center";
         ctx.fillText(c.ref, cx, cy - ch / 2 - 4);
@@ -280,14 +280,14 @@ export class PCBViewer {
           const ph = Math.max(4, (p.h || 1.2) * t.scale);
 
           if (p.type === "thru_hole") {
-            ctx.fillStyle = idx === 0 ? "#f59e0b" : "#fbbf24";
+            ctx.fillStyle = idx === 0 ? "#f5c451" : "#eab308";
             ctx.fillRect(px - pw / 2, py - ph / 2, pw, ph);
-            ctx.fillStyle = "#05080d";
+            ctx.fillStyle = "#04150c";
             ctx.beginPath();
             ctx.arc(px, py, Math.max(1.6, Math.min(pw, ph) * 0.28), 0, Math.PI * 2);
             ctx.fill();
           } else {
-            ctx.fillStyle = "#ef4444";
+            ctx.fillStyle = "#eab308";
             ctx.fillRect(px - pw / 2, py - ph / 2, pw, ph);
           }
 
@@ -336,12 +336,12 @@ export class PCBViewer {
         : `BOARD: ${t.bw}×${t.bh}mm  |  ZOOM: ${Math.round(this.zoom * 100)}%`;
       ctx.font = "11px monospace";
       const hudW = ctx.measureText(coordStr).width + 18;
-      ctx.fillStyle = "rgba(8, 12, 19, 0.88)";
-      ctx.strokeStyle = "rgba(55, 74, 103, 0.8)";
+      ctx.fillStyle = "rgba(6, 28, 17, 0.9)";
+      ctx.strokeStyle = "rgba(234, 179, 8, 0.65)";
       ctx.lineWidth = 1;
       ctx.fillRect(rect.width - hudW - 10, rect.height - 28, hudW, 20);
       ctx.strokeRect(rect.width - hudW - 10, rect.height - 28, hudW, 20);
-      ctx.fillStyle = "#67e8f9";
+      ctx.fillStyle = "#f5c451";
       ctx.textAlign = "right";
       ctx.fillText(coordStr, rect.width - 19, rect.height - 14);
     }

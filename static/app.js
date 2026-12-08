@@ -24,18 +24,24 @@ const mainViewer = new PCBViewer($("mainPcbCanvas"), {
 function updateGuideStage(stage) {
   const s1 = $("guideStep1");
   const s2 = $("guideStep2");
+  const sv = $("guideStepVerify");
   const s3 = $("guideStep3");
+  const ss = $("guideStepSim");
   if (!s1 || !s2 || !s3) return;
-  [s1, s2, s3].forEach((el) => el.classList.remove("active", "done"));
+  [s1, s2, sv, s3, ss].filter(Boolean).forEach((el) => el.classList.remove("active", "done"));
   if (stage === 1) {
     s1.classList.add("active");
   } else if (stage === 2) {
     s1.classList.add("done");
     s2.classList.add("active");
-  } else if (stage >= 3) {
+  } else if (stage === 3) {
     s1.classList.add("done");
     s2.classList.add("done");
+    if (sv) sv.classList.add("done");
     s3.classList.add("done");
+    if (ss) ss.classList.add("active");
+  } else if (stage >= 4) {
+    [s1, s2, sv, s3, ss].filter(Boolean).forEach((el) => el.classList.add("done"));
   }
 }
 
@@ -294,7 +300,7 @@ function renderOutputs(res) {
   $("simLog").style.display = "none";
   $("simMetrics").style.display = "none";
   $("simWaveform").style.display = "none";
-  $("simVerdict").innerHTML = '<span style="color:var(--text-muted);">就绪：选择正常或故障场景后点击「运行仿真测试」。</span>';
+  $("simVerdict").innerHTML = '<span style="color:var(--ink-muted);">就绪：选择正常或故障场景后点击「运行仿真测试」。</span>';
   $("runSimBtn").disabled = false;
   updateGuideStage(3);
 
@@ -313,7 +319,7 @@ function renderOutputs(res) {
       <td class="mono">${escapeHtml(b.value)}</td>
       <td class="mono">${escapeHtml(b.footprint)}</td>
       <td class="mono">${escapeHtml(b.qty)}</td>
-      <td class="mono" style="color:#6ee7b7;">${escapeHtml(b.lcsc)}</td>
+      <td class="mono" style="color:#0f6b43; font-weight:700;">${escapeHtml(b.lcsc)}</td>
       <td>${escapeHtml(b.desc)}</td>
     `;
     bomBody.appendChild(tr);
@@ -385,7 +391,7 @@ function selectHwFile(fname) {
 function renderPcbQuickChips(preview) {
   const box = $("pcbQuickChips");
   if (!box) return;
-  box.innerHTML = '<span style="font-size:11.5px; color:var(--text-muted);">快速定位器件：</span>';
+  box.innerHTML = '<span style="font-size:11.5px; color:var(--ink-muted);">快速定位器件：</span>';
   (preview.components || []).forEach((c) => {
     const btn = document.createElement("button");
     btn.type = "button";
@@ -409,12 +415,12 @@ function renderComponentInspector(comp) {
   const pinStr = (comp.pins || []).slice(0, 8).map((p) => `${p.pin}:${p.net || "NC"}`).join(" · ");
   bar.innerHTML = `
     <div>
-      <strong class="mono" style="color:#93c5fd;">${escapeHtml(comp.ref)}</strong>
-      <span class="mono" style="margin:0 8px;">${escapeHtml(comp.value)}</span>
+      <strong class="mono" style="color:#0c3b25;">${escapeHtml(comp.ref)}</strong>
+      <span class="mono" style="margin:0 8px; color:var(--ink);">${escapeHtml(comp.value)}</span>
       <span class="pill pill-ok">${escapeHtml(comp.lcsc || "N/A")}</span>
-      <span style="color:var(--text-muted); margin-left:8px;">${escapeHtml(comp.desc || comp.footprint)}</span>
+      <span style="color:var(--ink-muted); margin-left:8px;">${escapeHtml(comp.desc || comp.footprint)}</span>
     </div>
-    <div class="mono" style="color:#cbd5e1;">${escapeHtml(pinStr)}${(comp.pins || []).length > 8 ? " ..." : ""}</div>
+    <div class="mono" style="color:var(--ink-muted);">${escapeHtml(pinStr)}${(comp.pins || []).length > 8 ? " ..." : ""}</div>
   `;
 }
 
@@ -547,19 +553,20 @@ async function runSimulation() {
       </div>
       <div class="stat-box">
         <div class="stat-label">VTref 监测</div>
-        <div class="stat-value" style="color:${vrefFrame?.rx?.result?.valid ? "#6ee7b7" : "#fcd34d"};">${escapeHtml(vrefText)}</div>
+        <div class="stat-value" style="color:${vrefFrame?.rx?.result?.valid ? "#0f6b43" : "#b45309"};">${escapeHtml(vrefText)}</div>
       </div>
       <div class="stat-box">
         <div class="stat-label">测试结论</div>
-        <div class="stat-value" style="color:${sim.passed ? "#6ee7b7" : "#fcd34d"};">${sim.passed ? "PASS" : "INTERCEPTED"}</div>
+        <div class="stat-value" style="color:${sim.passed ? "#0f6b43" : "#b45309"};">${sim.passed ? "PASS" : "INTERCEPTED"}</div>
       </div>
     `;
 
     renderSimWaveform(sim, vrefFrame);
 
     $("simVerdict").innerHTML = sim.passed
-      ? `<span class="pill pill-ok">仿真通过</span> <span style="margin-left:6px; color:#a7f3d0;">${escapeHtml(sim.advice)}</span>`
-      : `<span class="pill pill-warn">仿真拦截/未通过</span> <span style="margin-left:6px; color:#fde68a;">${escapeHtml(sim.advice)}</span>`;
+      ? `<span class="pill pill-ok">仿真通过</span> <span style="margin-left:6px; color:#065f46; font-weight:600;">${escapeHtml(sim.advice)}</span>`
+      : `<span class="pill pill-warn">仿真拦截/未通过</span> <span style="margin-left:6px; color:#92400e; font-weight:600;">${escapeHtml(sim.advice)}</span>`;
+    updateGuideStage(4);
 
     const logEl = $("simLog");
     logEl.style.display = "block";
@@ -603,7 +610,7 @@ function renderSimWaveform(sim, vrefFrame) {
 
   wfEl.style.display = "block";
   wfEl.innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; color:var(--text-muted); margin-bottom:6px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; color:#94a3b8; margin-bottom:6px;">
       <span class="mono">LOGIC BUS TIMING (USB CDC JSON v1)</span>
       <span class="mono">VTref: <strong style="color:${valid ? "#6ee7b7" : "#fcd34d"};">${mv} mV</strong> [1.65V ~ 5.25V 窗口]</span>
     </div>

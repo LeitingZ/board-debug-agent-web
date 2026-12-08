@@ -7,55 +7,195 @@
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <div class="brand-icon" aria-hidden="true">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="6" y="6" width="12" height="12" rx="2" />
-          <rect x="9.5" y="9.5" width="5" height="5" rx="0.8" />
-          <path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" />
-        </svg>
-      </div>
-      <div>
-        <div class="brand-title-row">
-          <div class="brand-title">板卡调试助手 AI 软硬件协同工作台</div>
-          <span class="brand-tag"><span class="led-dot"></span>嘉立创 EDA AI 生态赛</span>
+  <!-- Emerald PCB Solder-Mask Hero -->
+  <div class="hero-wrap">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="6" y="6" width="12" height="12" rx="2" />
+            <rect x="9.5" y="9.5" width="5" height="5" rx="0.8" />
+            <path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" />
+          </svg>
         </div>
-        <div class="brand-sub">
-          面向嘉立创 EDA 工程与实物通信测试 ·
-          <a href="https://github.com/LeitingZ/board-debug-agent" target="_blank" rel="noopener">LeitingZ/board-debug-agent</a>
+        <div>
+          <div style="display:flex; align-items:center; gap:9px; flex-wrap:wrap;">
+            <span class="brand-title">BoardDebug · 板卡调试助手</span>
+            <span class="brand-tag"><span class="led-dot"></span>嘉立创 EDA AI 生态赛</span>
+          </div>
         </div>
       </div>
-    </div>
-    <div class="topbar-actions">
-      <select id="exampleSelect" aria-label="示例工程">
-        <option value="">选择内置示例工程...</option>
-      </select>
-      <button type="button" id="llmBtn" class="btn">模型设置 (<span id="llmBadge">离线工程 Agent</span>)</button>
-      <button type="button" id="exportZipBtn" class="btn btn-emerald" disabled>导出全套软硬件 (.zip)</button>
-    </div>
-  </header>
 
-  <section class="guide-strip" aria-label="新手快速引导">
-    <div class="guide-shell">
-      <div class="guide-steps">
-        <span id="guideStep1" class="guide-step active"><span class="guide-num">01</span> 上传 PCB / 或直接点选右侧场景卡片</span>
-        <span class="guide-arrow">→</span>
-        <span id="guideStep2" class="guide-step"><span class="guide-num">02</span> 选择/描述需要测试的功能（参数默认即可）</span>
-        <span class="guide-arrow">→</span>
-        <span id="guideStep3" class="guide-step"><span class="guide-num">03</span> 一键生成固件、仿真验证与 2D 测试板 PCB</span>
+      <nav class="topbar-actions" aria-label="主导航">
+        <a class="nav-link" href="#workbench">工作台</a>
+        <a class="nav-link" href="#workflow-section">怎么工作</a>
+        <select id="exampleSelect" aria-label="示例工程" style="background:rgba(6,28,17,0.85); color:#f8fafc; border-color:rgba(52,211,153,0.35);">
+          <option value="">加载内置示例...</option>
+        </select>
+        <button type="button" id="llmBtn" class="btn btn-hero-ghost btn-sm">模型设置 (<span id="llmBadge">离线工程 Agent</span>)</button>
+        <button type="button" id="exportZipBtn" class="btn btn-gold btn-sm" disabled>导出工程包 (.zip)</button>
+        <a class="nav-link" href="https://github.com/LeitingZ/board-debug-agent" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="hero-inner">
+      <div>
+        <div class="hero-eyebrow">— 嘉立创 EDA × AI Agent</div>
+        <h1 class="hero-heading">
+          上传 PCB 与说一句话，<br />
+          <span class="hero-gold">得到可核对的测试程序与夹具 PCB</span>
+        </h1>
+        <p class="hero-desc">
+          上传被测板卡的嘉立创 EDA / KiCad 文件并描述测试功能。AI Agent 自动完成网表引脚体检、排查 SDA/SCL 反接与供电隐患，同步输出可烧录的 RP2040-Zero MicroPython 测试固件、上位机仿真校验程序与含立创商城 BOM 的测试夹具 PCB。
+        </p>
+        <div class="hero-ctas">
+          <a href="#workbench" id="heroStartBtn" class="btn btn-gold">开始使用 / 一键体验</a>
+          <a href="https://github.com/LeitingZ/board-debug-agent-web" target="_blank" rel="noopener" class="btn btn-hero-ghost">GitHub 源码</a>
+        </div>
       </div>
-      <span style="font-size:12px; color:var(--text-muted);">新手建议：无需准备文件，直接点击下方任意示例卡片即可体验完整流程</span>
+
+      <!-- 3D Tilted Green + ENIG Gold PCB Showcase -->
+      <div class="hero-pcb-stage">
+        <div class="hero-pcb-board">
+          <svg viewBox="0 0 420 250" width="100%" xmlns="http://www.w3.org/2000/svg" aria-label="测试夹具 PCB 预览图">
+            <!-- PCB Board Base -->
+            <rect x="8" y="8" width="404" height="234" rx="10" fill="#0f5132" stroke="#eab308" stroke-width="2" />
+            <!-- Mounting Holes / Header Pads (Top) -->
+            <g fill="#eab308" stroke="#f5c451" stroke-width="1">
+              <circle cx="80" cy="30" r="10" /><circle cx="110" cy="30" r="10" />
+              <circle cx="140" cy="30" r="10" /><circle cx="170" cy="30" r="10" />
+              <circle cx="200" cy="30" r="10" /><circle cx="230" cy="30" r="10" />
+              <circle cx="260" cy="30" r="10" /><circle cx="290" cy="30" r="10" />
+            </g>
+            <g fill="#061d11">
+              <circle cx="80" cy="30" r="5" /><circle cx="110" cy="30" r="5" />
+              <circle cx="140" cy="30" r="5" /><circle cx="170" cy="30" r="5" />
+              <circle cx="200" cy="30" r="5" /><circle cx="230" cy="30" r="5" />
+              <circle cx="260" cy="30" r="5" /><circle cx="290" cy="30" r="5" />
+            </g>
+            <!-- Copper Traces -->
+            <g fill="none" stroke="#198754" stroke-width="2.5" stroke-linecap="round">
+              <path d="M80 40 V85 H130" />
+              <path d="M110 40 V75 H210 V95" />
+              <path d="M140 40 V65 H240 V95" />
+              <path d="M170 40 V58 H275 V95" />
+              <path d="M230 40 V78 H330 V135" />
+              <path d="M130 140 H195 V175" />
+              <path d="M265 160 H335" />
+            </g>
+            <!-- Left Connector J1 (Silkscreen + Gold Pads) -->
+            <rect x="28" y="88" width="94" height="128" rx="4" fill="none" stroke="#f8fafc" stroke-width="1.4" stroke-dasharray="4 2" />
+            <text x="75" y="82" fill="#f8fafc" font-size="10" font-family="monospace" text-anchor="middle">J1 · DUT_BUS</text>
+            <g fill="#eab308">
+              <rect x="42" y="102" width="18" height="14" rx="2" />
+              <rect x="42" y="130" width="18" height="14" rx="2" />
+              <rect x="42" y="158" width="18" height="14" rx="2" />
+              <rect x="42" y="186" width="18" height="14" rx="2" />
+            </g>
+            <g fill="#061d11">
+              <circle cx="51" cy="109" r="3.5" /><circle cx="51" cy="137" r="3.5" />
+              <circle cx="51" cy="165" r="3.5" /><circle cx="51" cy="193" r="3.5" />
+            </g>
+            <!-- Main MCU U1 (RP2040-Zero) -->
+            <rect x="195" y="92" width="142" height="92" rx="4" fill="#093821" stroke="#f8fafc" stroke-width="1.3" />
+            <text x="266" y="85" fill="#f8fafc" font-size="10" font-family="monospace" text-anchor="middle">U1 · RP2040-Zero</text>
+            <g fill="#eab308">
+              <rect x="206" y="98" width="10" height="20" rx="2" /><rect x="224" y="98" width="10" height="20" rx="2" />
+              <rect x="242" y="98" width="10" height="20" rx="2" /><rect x="260" y="98" width="10" height="20" rx="2" />
+              <rect x="278" y="98" width="10" height="20" rx="2" /><rect x="296" y="98" width="10" height="20" rx="2" />
+              <rect x="314" y="98" width="10" height="20" rx="2" />
+              <rect x="206" y="158" width="10" height="20" rx="2" /><rect x="224" y="158" width="10" height="20" rx="2" />
+              <rect x="242" y="158" width="10" height="20" rx="2" /><rect x="260" y="158" width="10" height="20" rx="2" />
+              <rect x="278" y="158" width="10" height="20" rx="2" /><rect x="296" y="158" width="10" height="20" rx="2" />
+              <rect x="314" y="158" width="10" height="20" rx="2" />
+            </g>
+            <!-- SMD Pull-ups & Decoupling -->
+            <g fill="#eab308">
+              <rect x="148" y="114" width="10" height="8" rx="1" /><rect x="166" y="114" width="10" height="8" rx="1" />
+              <rect x="148" y="140" width="10" height="8" rx="1" /><rect x="166" y="140" width="10" height="8" rx="1" />
+              <rect x="148" y="186" width="10" height="8" rx="1" /><rect x="166" y="186" width="10" height="8" rx="1" />
+              <rect x="256" y="204" width="10" height="8" rx="1" /><rect x="274" y="204" width="10" height="8" rx="1" />
+            </g>
+            <text x="162" y="109" fill="#e2e8f0" font-size="8.5" font-family="monospace" text-anchor="middle">R1 4.7k</text>
+            <text x="162" y="135" fill="#e2e8f0" font-size="8.5" font-family="monospace" text-anchor="middle">R2 4.7k</text>
+            <text x="162" y="181" fill="#e2e8f0" font-size="8.5" font-family="monospace" text-anchor="middle">C1 100n</text>
+            <text x="270" y="226" fill="#f5c451" font-size="9" font-family="monospace" text-anchor="middle">USB-C CDC · High-Z</text>
+          </svg>
+        </div>
+        <div class="hero-pcb-caption">AI Agent 协同生成 · 软件测试程序 + 阻焊绿沉金测试夹具 PCB</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4 Overlapping White Stat Cards -->
+  <section class="stats-band" aria-label="核心能力指标">
+    <div class="hero-stat-card">
+      <div class="hero-stat-kicker">输入</div>
+      <div class="hero-stat-main">PCB + 一句话</div>
+      <div class="hero-stat-sub">支持 .kicad_pcb / .epro / .tel / .xml</div>
+    </div>
+    <div class="hero-stat-card">
+      <div class="hero-stat-kicker">网表核对</div>
+      <div class="hero-stat-main">自动防呆体检</div>
+      <div class="hero-stat-sub">SDA/SCL 反接 · VTref · 上拉检测</div>
+    </div>
+    <div class="hero-stat-card">
+      <div class="hero-stat-kicker">软件输出</div>
+      <div class="hero-stat-main">固件 + 测试脚本</div>
+      <div class="hero-stat-sub">MicroPython CDC v1 + 故障仿真</div>
+    </div>
+    <div class="hero-stat-card">
+      <div class="hero-stat-kicker">硬件输出</div>
+      <div class="hero-stat-main">PCB + 立创 BOM</div>
+      <div class="hero-stat-sub">KiCad / 嘉立创 EDA 可打开核对</div>
     </div>
   </section>
 
-  <main class="workspace">
+  <!-- Gold-Via Process Stepper -->
+  <section id="workflow-section" class="via-section">
+    <div class="via-header">
+      <div>
+        <h2>从板卡文件到测试程序与夹具 PCB</h2>
+        <p>上传工程与描述测试功能，AI Agent 按固定工程核对规则执行，新手也可一键体验全流程。</p>
+      </div>
+    </div>
+    <div class="via-track">
+      <div id="guideStep1" class="via-node active">
+        <div class="via-ring"></div>
+        <div class="via-title">1. 导入 PCB / 选示例</div>
+        <div class="via-desc">上传嘉立创/KiCad 文件，或直接点击下方示例卡片</div>
+      </div>
+      <div id="guideStep2" class="via-node">
+        <div class="via-ring"></div>
+        <div class="via-title">2. 描述测试功能</div>
+        <div class="via-desc">说明总线、传感器与采样需求，默认参数开箱可用</div>
+      </div>
+      <div id="guideStepVerify" class="via-node">
+        <div class="via-ring"></div>
+        <div class="via-title">3. 引脚体检与映射</div>
+        <div class="via-desc">核对共地、VTref 电平及 SDA/SCL 交叉风险</div>
+      </div>
+      <div id="guideStep3" class="via-node">
+        <div class="via-ring"></div>
+        <div class="via-title">4. 生成软件与 PCB</div>
+        <div class="via-desc">输出 MicroPython 固件、测试脚本与 2D 双层测试板</div>
+      </div>
+      <div id="guideStepSim" class="via-node">
+        <div class="via-ring"></div>
+        <div class="via-title">5. 仿真与打包下载</div>
+        <div class="via-desc">在线注入故障仿真 CDC 协议，导出全套 .zip 交付包</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Interactive Workbench -->
+  <main id="workbench" class="workspace">
     <!-- Left Column: Inputs -->
     <section class="left-col">
       <!-- Input 1: PCB File -->
       <div class="panel">
         <div class="panel-header">
-          <div class="panel-title"><span class="step-badge">1</span> 上传被测板卡 PCB / EDA 文件 <span class="ch-label">CH-01</span></div>
+          <div class="panel-title"><span class="step-badge">1</span> 上传 PCB / 网表 <span class="ch-label">CH-01</span></div>
           <span class="pill pill-info" id="pcbFormatBadge">可选 / 支持多格式</span>
         </div>
 
@@ -75,7 +215,7 @@
         <div id="pcbSummaryCard" class="pcb-card" style="display:none;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
             <strong id="pcbFileName" class="mono" style="font-size:12.5px;">—</strong>
-            <button id="clearPcbBtn" class="btn btn-sm">清除</button>
+            <button type="button" id="clearPcbBtn" class="btn btn-sm">清除</button>
           </div>
           <div class="pcb-meta-grid">
             <div class="stat-box">
@@ -189,17 +329,17 @@
       <!-- Output Tabs Panel -->
       <div class="panel" style="flex:1;">
         <div class="tabs-bar">
-          <button class="tab-btn active" data-tab="overview">软硬件协同总览</button>
-          <button class="tab-btn" data-tab="software">软件输出 · 测试程序</button>
-          <button class="tab-btn" data-tab="hardware">硬件输出 · PCB 设计</button>
-          <button class="tab-btn" data-tab="export">导出 &amp; 赛事项目对接</button>
+          <button type="button" class="tab-btn active" data-tab="overview">软硬件协同总览</button>
+          <button type="button" class="tab-btn" data-tab="software">软件输出 · 测试程序</button>
+          <button type="button" class="tab-btn" data-tab="hardware">硬件输出 · PCB 设计</button>
+          <button type="button" class="tab-btn" data-tab="export">导出 &amp; 赛事项目对接</button>
         </div>
 
         <div id="emptyOutputState" class="empty-state">
           <div class="empty-hero">
             <h3>选择一个真实工程场景，立即体验 AI 软硬件协同生成</h3>
             <p>如果您手头暂时没有 PCB 文件，点击下方任意一张卡片，工作台将自动载入工程并生成可运行的测试固件与 2D 测试板 PCB。</p>
-            <button type="button" id="quickDemoBtn" class="btn btn-primary">⚡ 一键体验：加载 RS-485 + CAN 工业板并生成方案</button>
+            <button type="button" id="quickDemoBtn" class="btn btn-gold">⚡ 一键体验：加载 RS-485 + CAN 工业板并生成方案</button>
           </div>
 
           <div class="scenario-grid">
@@ -207,7 +347,7 @@
               <div>
                 <div class="scenario-top">
                   <span class="scenario-badge">新手推荐 · I²C</span>
-                  <span class="mono" style="font-size:11px; color:var(--text-dim);">.kicad_pcb</span>
+                  <span class="mono" style="font-size:11px; color:var(--ink-dim);">.kicad_pcb</span>
                 </div>
                 <div class="scenario-title">AHT20 温湿度传感板测试</div>
                 <div class="scenario-desc">解析 KiCad PCB 焊盘与网络，生成 RP2040-Zero 连续采样固件、CRC8 校验脚本与 I²C 电平适配夹具 PCB。</div>
@@ -218,8 +358,8 @@
             <button type="button" class="scenario-card" data-scenario="tmp117-after.xml">
               <div>
                 <div class="scenario-top">
-                  <span class="scenario-badge" style="color:#fcd34d; border-color:rgba(245,158,11,0.35); background:rgba(245,158,11,0.12);">防呆排错 · 线序检查</span>
-                  <span class="mono" style="font-size:11px; color:var(--text-dim);">.xml</span>
+                  <span class="scenario-badge" style="color:#92400e; border-color:#fcd34d; background:#fef3c7;">防呆排错 · 线序检查</span>
+                  <span class="mono" style="font-size:11px; color:var(--ink-dim);">.xml</span>
                 </div>
                 <div class="scenario-title">TMP117 错线排查案例</div>
                 <div class="scenario-desc">自动识别 J1 Pin3/Pin4 的 SDA/SCL 交叉反接问题，生成温度芯片 ID(0x0117) 只读验证程序与交叉适配板。</div>
@@ -230,8 +370,8 @@
             <button type="button" class="scenario-card" data-scenario="industrial_rs485_can.json">
               <div>
                 <div class="scenario-top">
-                  <span class="scenario-badge" style="color:#6ee7b7; border-color:rgba(16,185,129,0.35); background:rgba(16,185,129,0.12);">工业多总线 · JLCEDA</span>
-                  <span class="mono" style="font-size:11px; color:var(--text-dim);">.json</span>
+                  <span class="scenario-badge">工业多总线 · JLCEDA</span>
+                  <span class="mono" style="font-size:11px; color:var(--ink-dim);">.json</span>
                 </div>
                 <div class="scenario-title">工业 RS-485 + CAN 通信板</div>
                 <div class="scenario-desc">同时覆盖 Modbus RTU CRC16 校验与 CAN 总线帧 ACK 应答，输出含 MAX3485、TJA1051 与 120Ω 终端开关的测试 PCB。</div>
@@ -271,8 +411,8 @@
             <div id="checklistBox" class="diag-list"></div>
 
             <div class="next-actions-bar">
-              <button type="button" id="gotoSwBtn" class="btn btn-emerald">下一步：查看测试程序并运行仿真 →</button>
-              <button type="button" id="gotoHwBtn" class="btn">查看 2D 测试板 PCB 设计 →</button>
+              <button type="button" id="gotoSwBtn" class="btn btn-primary">下一步：查看测试程序并运行仿真 →</button>
+              <button type="button" id="gotoHwBtn" class="btn btn-emerald">查看 2D 测试板 PCB 设计 →</button>
               <button type="button" id="overviewExportBtn" class="btn">打包下载全部文件 (.zip)</button>
             </div>
           </div>
@@ -283,10 +423,10 @@
               <div class="file-tree" id="swFileTree"></div>
               <div class="code-viewer">
                 <div class="code-toolbar">
-                  <span id="swCurrentFile" class="mono" style="font-size:12px; color:#93c5fd;">—</span>
+                  <span id="swCurrentFile" class="mono" style="font-size:12px; color:#f5c451;">—</span>
                   <div style="display:flex; gap:6px;">
-                    <button id="copySwBtn" class="btn btn-sm">复制代码</button>
-                    <button id="dlSwBtn" class="btn btn-sm">下载文件</button>
+                    <button type="button" id="copySwBtn" class="btn btn-sm">复制代码</button>
+                    <button type="button" id="dlSwBtn" class="btn btn-sm">下载文件</button>
                   </div>
                 </div>
                 <pre id="swCodePre" class="code-pre"></pre>
@@ -298,7 +438,7 @@
               <div class="sim-controls">
                 <div>
                   <strong>USB CDC JSON v1 通信仿真验证</strong>
-                  <span style="font-size:12px; color:var(--text-muted); margin-left:8px;">实时运行生成的 host_test.py 通信序列</span>
+                  <span style="font-size:12px; color:var(--ink-muted); margin-left:8px;">实时运行生成的 host_test.py 通信序列</span>
                 </div>
                 <div style="display:flex; gap:8px; align-items:center;">
                   <select id="simFaultSelect">
@@ -308,7 +448,7 @@
                     <option value="vref_missing">注入故障: VTref 掉电保护</option>
                     <option value="sda_scl_swapped">注入故障: SDA/SCL 反接</option>
                   </select>
-                  <button type="button" id="runSimBtn" class="btn btn-emerald btn-sm">运行仿真测试</button>
+                  <button type="button" id="runSimBtn" class="btn btn-primary btn-sm">运行仿真测试</button>
                 </div>
               </div>
               <div id="simMetrics" class="sim-metrics" style="display:none;"></div>
@@ -321,26 +461,26 @@
           <!-- Tab 3: Hardware Output -->
           <div class="tab-pane" id="tab-hardware">
             <div class="subtabs">
-              <button class="btn btn-sm tab-sub-btn active" data-hwview="pcb2d">2D 交互式 PCB 视图</button>
-              <button class="btn btn-sm tab-sub-btn" data-hwview="schematic">原理图连接框图 (SVG)</button>
-              <button class="btn btn-sm tab-sub-btn" data-hwview="bom">BOM 清单 (立创商城)</button>
-              <button class="btn btn-sm tab-sub-btn" data-hwview="hwfiles">KiCad / 嘉立创 EDA 源码</button>
+              <button type="button" class="btn btn-sm tab-sub-btn active" data-hwview="pcb2d">2D 交互式 PCB 视图</button>
+              <button type="button" class="btn btn-sm tab-sub-btn" data-hwview="schematic">原理图连接框图 (SVG)</button>
+              <button type="button" class="btn btn-sm tab-sub-btn" data-hwview="bom">BOM 清单 (立创商城)</button>
+              <button type="button" class="btn btn-sm tab-sub-btn" data-hwview="hwfiles">KiCad / 嘉立创 EDA 源码</button>
             </div>
 
             <!-- HW View 1: 2D PCB -->
             <div class="hw-view" id="hwview-pcb2d">
               <div class="pcb-toolbar">
                 <div class="layer-toggles">
-                  <label><input type="checkbox" data-layer="edge" checked /><span class="dot" style="background:#f59e0b;"></span>板框 Edge.Cuts</label>
+                  <label><input type="checkbox" data-layer="edge" checked /><span class="dot" style="background:#eab308;"></span>板框 Edge.Cuts</label>
                   <label><input type="checkbox" data-layer="fcu" checked /><span class="dot" style="background:#ef4444;"></span>顶层走线 F.Cu</label>
-                  <label><input type="checkbox" data-layer="bcu" checked /><span class="dot" style="background:#3b82f6;"></span>底层走线 B.Cu</label>
-                  <label><input type="checkbox" data-layer="pads" checked /><span class="dot" style="background:#fbbf24;"></span>焊盘与过孔</label>
-                  <label><input type="checkbox" data-layer="silk" checked /><span class="dot" style="background:#e2e8f0;"></span>丝印 F.SilkS</label>
+                  <label><input type="checkbox" data-layer="bcu" checked /><span class="dot" style="background:#38bdf8;"></span>底层走线 B.Cu</label>
+                  <label><input type="checkbox" data-layer="pads" checked /><span class="dot" style="background:#f5c451;"></span>沉金焊盘/过孔</label>
+                  <label><input type="checkbox" data-layer="silk" checked /><span class="dot" style="background:#cbd5e1;"></span>丝印 F.SilkS</label>
                 </div>
                 <div style="display:flex; gap:6px;">
-                  <button id="zoomInBtn" class="btn btn-sm">放大 +</button>
-                  <button id="zoomOutBtn" class="btn btn-sm">缩小 -</button>
-                  <button id="zoomResetBtn" class="btn btn-sm">适应视图</button>
+                  <button type="button" id="zoomInBtn" class="btn btn-sm">放大 +</button>
+                  <button type="button" id="zoomOutBtn" class="btn btn-sm">缩小 -</button>
+                  <button type="button" id="zoomResetBtn" class="btn btn-sm">适应视图</button>
                 </div>
               </div>
               <div id="pcbQuickChips" class="pcb-quick-chips"></div>
@@ -348,7 +488,7 @@
                 <canvas id="mainPcbCanvas"></canvas>
               </div>
               <div id="pcbInspectorBar" class="inspector-bar">
-                <span>提示：支持鼠标滚轮缩放、拖拽平移；点击 PCB 上的器件可查看详细焊盘网络与立创料号。</span>
+                <span>提示：支持鼠标滚轮缩放、拖拽平移；点击上方器件标签或 PCB 上的器件可查看焊盘网络与立创料号。</span>
               </div>
             </div>
 
@@ -360,8 +500,8 @@
             <!-- HW View 3: BOM -->
             <div class="hw-view" id="hwview-bom" style="display:none;">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                <span style="font-size:12.5px; color:var(--text-muted);">BOM 含立创商城（LCSC）推荐料号，可直接用于配单与打样核对。</span>
-                <button id="dlBomBtn" class="btn btn-sm btn-emerald">下载 bom.csv</button>
+                <span style="font-size:12.5px; color:var(--ink-muted);">BOM 含立创商城（LCSC）推荐料号，可直接用于配单与打样核对。</span>
+                <button type="button" id="dlBomBtn" class="btn btn-sm btn-primary">下载 bom.csv</button>
               </div>
               <div class="table-wrap">
                 <table>
@@ -386,10 +526,10 @@
                 <div class="file-tree" id="hwFileTree"></div>
                 <div class="code-viewer">
                   <div class="code-toolbar">
-                    <span id="hwCurrentFile" class="mono" style="font-size:12px; color:#93c5fd;">—</span>
+                    <span id="hwCurrentFile" class="mono" style="font-size:12px; color:#f5c451;">—</span>
                     <div style="display:flex; gap:6px;">
-                      <button id="copyHwBtn" class="btn btn-sm">复制源码</button>
-                      <button id="dlHwBtn" class="btn btn-sm">下载文件</button>
+                      <button type="button" id="copyHwBtn" class="btn btn-sm">复制源码</button>
+                      <button type="button" id="dlHwBtn" class="btn btn-sm">下载文件</button>
                     </div>
                   </div>
                   <pre id="hwCodePre" class="code-pre"></pre>
@@ -404,7 +544,7 @@
               <strong>已准备就绪！</strong> 您可以一键下载完整软硬件生成包，并直接用于 <strong>LeitingZ/board-debug-agent</strong> 比赛工程。
             </div>
             <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px;">
-              <button id="exportZipBtn2" class="btn btn-primary">下载完整软硬件工程包 (.zip)</button>
+              <button type="button" id="exportZipBtn2" class="btn btn-gold">下载完整软硬件工程包 (.zip)</button>
             </div>
             <div class="table-wrap">
               <table>
@@ -450,7 +590,7 @@
     <div class="modal">
       <div class="panel-header">
         <div class="panel-title">AI Agent 模型配置</div>
-        <button id="closeLlmBtn" class="btn btn-sm">关闭</button>
+        <button type="button" id="closeLlmBtn" class="btn btn-sm">关闭</button>
       </div>
       <div class="field" style="margin-bottom:10px;">
         <label for="llmModeSelect">运行模式</label>
@@ -474,7 +614,7 @@
         </div>
       </div>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
-        <button id="saveLlmBtn" class="btn btn-primary">保存配置</button>
+        <button type="button" id="saveLlmBtn" class="btn btn-primary">保存配置</button>
       </div>
     </div>
   </div>
