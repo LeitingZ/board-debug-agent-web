@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: board-debug-agent-web
+    runtime: python
+    plan: free
+    buildCommand: python -m unittest discover -s tests -v
+    startCommand: python server.py --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
