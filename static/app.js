@@ -265,6 +265,7 @@ function renderOutputs(res) {
   });
   if (swKeys.length) selectSwFile(swKeys.includes("host_test.py") ? "host_test.py" : swKeys[0]);
   $("simLog").style.display = "none";
+  $("simMetrics").style.display = "none";
   $("simVerdict").innerHTML = '<span style="color:var(--text-muted);">就绪：选择正常或故障场景后点击「运行仿真测试」。</span>';
   $("runSimBtn").disabled = false;
 
@@ -302,10 +303,41 @@ function renderOutputs(res) {
   if (hwKeys.length) selectHwFile(hwKeys[0]);
 }
 
+function highlightWithPattern(src, pattern, classify) {
+  let out = "";
+  let last = 0;
+  let m;
+  while ((m = pattern.exec(src)) !== null) {
+    if (m.index > last) out += escapeHtml(src.slice(last, m.index));
+    const cls = classify(m);
+    out += cls ? `<span class="${cls}">${escapeHtml(m[0])}</span>` : escapeHtml(m[0]);
+    last = pattern.lastIndex;
+  }
+  if (last < src.length) out += escapeHtml(src.slice(last));
+  return out;
+}
+
+function highlightCode(fname, text) {
+  const src = text || "";
+  if (fname.endsWith(".py")) {
+    const pyRe = /(#[^\n]*)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|\b(def|class|import|from|return|if|elif|else|for|in|try|except|finally|raise|assert|with|as|True|False|None|and|or|not|while|continue|break|pass|nonlocal)\b|\b(0x[0-9a-fA-F]+|\d+(?:\.\d+)?)\b/g;
+    return highlightWithPattern(src, pyRe, (m) => (m[1] ? "tok-cmt" : m[2] ? "tok-str" : m[3] ? "tok-kw" : "tok-num"));
+  }
+  if (fname.endsWith(".json")) {
+    const jsonRe = /("(?:[^"\\]|\\.)*")(?=\s*:)|("(?:[^"\\]|\\.)*")|\b(true|false|null|-?\d+(?:\.\d+)?)\b/g;
+    return highlightWithPattern(src, jsonRe, (m) => (m[1] ? "tok-tag" : m[2] ? "tok-str" : "tok-num"));
+  }
+  if (fname.endsWith(".kicad_pcb") || fname.endsWith(".kicad_sch")) {
+    const sexpRe = /(\([a-zA-Z_][a-zA-Z0-9_]*)|("(?:[^"\\]|\\.)*")|\b(-?\d+(?:\.\d+)?)\b/g;
+    return highlightWithPattern(src, sexpRe, (m) => (m[1] ? "tok-tag" : m[2] ? "tok-str" : "tok-num"));
+  }
+  return escapeHtml(src);
+}
+
 function selectSwFile(fname) {
   state.currentSwFile = fname;
   $("swCurrentFile").textContent = fname;
-  $("swCodePre").textContent = state.result.software.files[fname] || "";
+  $("swCodePre").innerHTML = highlightCode(fname, state.result.software.files[fname] || "");
   document.querySelectorAll("#swFileTree .file-item").forEach((el) => {
     el.classList.toggle("active", el.textContent === fname);
   });
@@ -314,7 +346,7 @@ function selectSwFile(fname) {
 function selectHwFile(fname) {
   state.currentHwFile = fname;
   $("hwCurrentFile").textContent = fname;
-  $("hwCodePre").textContent = state.result.hardware.files[fname] || "";
+  $("hwCodePre").innerHTML = highlightCode(fname, state.result.hardware.files[fname] || "");
   document.querySelectorAll("#hwFileTree .file-item").forEach((el) => {
     el.classList.toggle("active", el.textContent === fname);
   });
@@ -454,6 +486,27 @@ async function runSimulation() {
     const data = await resp.json();
     if (!resp.ok || !data.ok) throw new Error(data.error || "仿真失败");
     const sim = data.simulation;
+    const vrefFrame = (sim.frames || []).find((f) => f.step === "check_vtref");
+    const vrefText = vrefFrame && vrefFrame.rx && vrefFrame.rx.result
+      ? `${vrefFrame.rx.result.mv} mV (${vrefFrame.rx.result.valid ? "有效" : "异常"})`
+      : "—";
+    const metricsEl = $("simMetrics");
+    metricsEl.style.display = "grid";
+    metricsEl.innerHTML = `
+      <div class="stat-box">
+        <div class="stat-label">CDC 交互帧数</div>
+        <div class="stat-value">${(sim.frames || []).length} 帧</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">VTref 监测</div>
+        <div class="stat-value" style="color:${vrefFrame?.rx?.result?.valid ? "#6ee7b7" : "#fcd34d"};">${escapeHtml(vrefText)}</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">测试结论</div>
+        <div class="stat-value" style="color:${sim.passed ? "#6ee7b7" : "#fcd34d"};">${sim.passed ? "PASS" : "INTERCEPTED"}</div>
+      </div>
+    `;
+
     $("simVerdict").innerHTML = sim.passed
       ? `<span class="pill pill-ok">仿真通过</span> <span style="margin-left:6px; color:#a7f3d0;">${escapeHtml(sim.advice)}</span>`
       : `<span class="pill pill-warn">仿真拦截/未通过</span> <span style="margin-left:6px; color:#fde68a;">${escapeHtml(sim.advice)}</span>`;
@@ -537,16 +590,18 @@ $("clearPcbBtn").addEventListener("click", () => {
   fileInput.value = "";
 });
 
-$("generateBtn").addEventListener("click", generateAll);
-$("runSimBtn").addEventListener("click", runSimulation);
-document.addEventListener("click", (e) => {
-  if (e.target && e.target.id === "runSimBtn") {
-    // Fallback safeguard if direct listener missed
-    if ($("simVerdict").textContent.includes("就绪") || !$("simVerdict").textContent) {
-      runSimulation();
-    }
+$("quickDemoBtn").addEventListener("click", async () => {
+  $("quickDemoBtn").disabled = true;
+  try {
+    await loadExample("industrial_rs485_can.json");
+    await generateAll();
+  } finally {
+    $("quickDemoBtn").disabled = false;
   }
 });
+
+$("generateBtn").addEventListener("click", generateAll);
+$("runSimBtn").addEventListener("click", runSimulation);
 $("exportZipBtn").addEventListener("click", exportZip);
 $("exportZipBtn2").addEventListener("click", exportZip);
 
@@ -585,17 +640,33 @@ $("zoomOutBtn").addEventListener("click", () => mainViewer.zoomBy(0.82));
 $("zoomResetBtn").addEventListener("click", () => mainViewer.resetView());
 
 // Copy & Download single files
+function flashCopyBtn(btn) {
+  const prev = btn.textContent;
+  btn.textContent = "✓ 已复制";
+  setTimeout(() => { btn.textContent = prev; }, 1400);
+}
+
 $("copySwBtn").addEventListener("click", () => {
-  navigator.clipboard.writeText($("swCodePre").textContent);
+  if (state.currentSwFile && state.result) {
+    navigator.clipboard.writeText(state.result.software.files[state.currentSwFile] || "");
+    flashCopyBtn($("copySwBtn"));
+  }
 });
 $("dlSwBtn").addEventListener("click", () => {
-  if (state.currentSwFile) downloadTextFile(state.currentSwFile, $("swCodePre").textContent);
+  if (state.currentSwFile && state.result) {
+    downloadTextFile(state.currentSwFile, state.result.software.files[state.currentSwFile] || "");
+  }
 });
 $("copyHwBtn").addEventListener("click", () => {
-  navigator.clipboard.writeText($("hwCodePre").textContent);
+  if (state.currentHwFile && state.result) {
+    navigator.clipboard.writeText(state.result.hardware.files[state.currentHwFile] || "");
+    flashCopyBtn($("copyHwBtn"));
+  }
 });
 $("dlHwBtn").addEventListener("click", () => {
-  if (state.currentHwFile) downloadTextFile(state.currentHwFile, $("hwCodePre").textContent);
+  if (state.currentHwFile && state.result) {
+    downloadTextFile(state.currentHwFile, state.result.hardware.files[state.currentHwFile] || "");
+  }
 });
 $("dlBomBtn").addEventListener("click", () => {
   if (state.result && state.result.hardware.files["hardware/bom.csv"]) {

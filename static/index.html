@@ -9,9 +9,18 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <div class="brand-icon">BD</div>
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="6" y="6" width="12" height="12" rx="2" />
+          <rect x="9.5" y="9.5" width="5" height="5" rx="0.8" />
+          <path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" />
+        </svg>
+      </div>
       <div>
-        <div class="brand-title">板卡调试助手 AI 软硬件协同工作台</div>
+        <div class="brand-title-row">
+          <div class="brand-title">板卡调试助手 AI 软硬件协同工作台</div>
+          <span class="brand-tag">嘉立创 EDA AI 生态赛</span>
+        </div>
         <div class="brand-sub">
           面向嘉立创 EDA 工程与实物通信测试 ·
           <a href="https://github.com/LeitingZ/board-debug-agent" target="_blank" rel="noopener">LeitingZ/board-debug-agent</a>
@@ -22,8 +31,8 @@
       <select id="exampleSelect" aria-label="示例工程">
         <option value="">选择内置示例工程...</option>
       </select>
-      <button id="llmBtn" class="btn">模型设置 (<span id="llmBadge">离线工程 Agent</span>)</button>
-      <button id="exportZipBtn" class="btn btn-emerald" disabled>导出全套软硬件 (.zip)</button>
+      <button type="button" id="llmBtn" class="btn">模型设置 (<span id="llmBadge">离线工程 Agent</span>)</button>
+      <button type="button" id="exportZipBtn" class="btn btn-emerald" disabled>导出全套软硬件 (.zip)</button>
     </div>
   </header>
 
@@ -39,6 +48,7 @@
 
         <div id="dropzone" class="dropzone">
           <input id="pcbFileInput" type="file" hidden accept=".kicad_pcb,.kicad_sch,.epro,.json,.tel,.xml" />
+          <div class="dropzone-icon">◈</div>
           <div class="dropzone-title">拖拽或点击上传 PCB / 网表文件</div>
           <div class="dropzone-hint">支持 嘉立创 EDA (.epro / .json / .tel) · KiCad (.kicad_pcb / .xml / .kicad_sch)</div>
         </div>
@@ -172,8 +182,29 @@
         </div>
 
         <div id="emptyOutputState" class="empty-state">
-          <h3>尚未生成软硬件方案</h3>
-          <p>请在左侧选择示例工程（或上传自己的 PCB / 网表文件），描述需要测试的功能后点击“启动 AI Agent”。</p>
+          <div class="empty-hero">
+            <h3>AI 软硬件协同设计与自动测试工作台</h3>
+            <p>导入被测板卡 PCB / 网表并描述测试目标，AI Agent 将自动完成引脚体检，并同步生成可烧录的固件测试程序与可打样的测试夹具 PCB。</p>
+            <button type="button" id="quickDemoBtn" class="btn btn-primary">一键体验：加载 RS-485 + CAN 工业板并生成方案</button>
+          </div>
+
+          <div class="feature-cards">
+            <div class="feature-card">
+              <div class="feature-card-tag">01 · EDA / PCB DIAGNOSIS</div>
+              <div class="feature-card-title">多格式网表解析与防呆体检</div>
+              <div class="feature-card-desc">自动识别 I²C / SPI / UART / RS-485 / CAN 引脚，精准排查 SDA/SCL 反接、缺上拉电阻及共地缺失风险。</div>
+            </div>
+            <div class="feature-card">
+              <div class="feature-card-tag">02 · TEST FIRMWARE &amp; RUNNER</div>
+              <div class="feature-card-title">软件输出：测试固件与校验脚本</div>
+              <div class="feature-card-desc">生成符合 CDC JSON v1 协议的 RP2040-Zero MicroPython 固件、上位机自动化测试脚本与故障注入仿真器。</div>
+            </div>
+            <div class="feature-card">
+              <div class="feature-card-tag">03 · FIXTURE PCB &amp; BOM</div>
+              <div class="feature-card-title">硬件输出：测试夹具 PCB 与立创 BOM</div>
+              <div class="feature-card-desc">输出交互式 2D 多层 PCB、KiCad 原理图/PCB、嘉立创 EDA JSON 及含立创商城料号的 BOM，支持一键打包下载。</div>
+            </div>
+          </div>
         </div>
 
         <div id="outputContainer" style="display:none;">
@@ -237,9 +268,10 @@
                     <option value="vref_missing">注入故障: VTref 掉电保护</option>
                     <option value="sda_scl_swapped">注入故障: SDA/SCL 反接</option>
                   </select>
-                  <button id="runSimBtn" class="btn btn-emerald btn-sm">运行仿真测试</button>
+                  <button type="button" id="runSimBtn" class="btn btn-emerald btn-sm">运行仿真测试</button>
                 </div>
               </div>
+              <div id="simMetrics" class="sim-metrics" style="display:none;"></div>
               <div id="simVerdict" style="margin-top:8px; font-size:12.5px;"></div>
               <div id="simLog" class="sim-log" style="display:none;"></div>
             </div>
