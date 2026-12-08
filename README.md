@@ -1,5 +1,9 @@
 # 板卡调试助手 · AI 软硬件协同生成工作台 (Web UI)
 
+在线工作台：https://board-debug-agent-web.onrender.com/
+
+#嘉立创EDA AI生态热身赛
+
 面向 **嘉立创 EDA AI 生态赛 / [LeitingZ/board-debug-agent](https://github.com/LeitingZ/board-debug-agent)** 打造的浏览器交互工作台。
 
 ## 核心功能
