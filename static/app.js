@@ -21,6 +21,32 @@ const mainViewer = new PCBViewer($("mainPcbCanvas"), {
   onSelectComponent: (comp) => renderComponentInspector(comp),
 });
 
+function updateGuideStage(stage) {
+  const s1 = $("guideStep1");
+  const s2 = $("guideStep2");
+  const s3 = $("guideStep3");
+  if (!s1 || !s2 || !s3) return;
+  [s1, s2, s3].forEach((el) => el.classList.remove("active", "done"));
+  if (stage === 1) {
+    s1.classList.add("active");
+  } else if (stage === 2) {
+    s1.classList.add("done");
+    s2.classList.add("active");
+  } else if (stage >= 3) {
+    s1.classList.add("done");
+    s2.classList.add("done");
+    s3.classList.add("done");
+  }
+}
+
+function switchMainTab(tab) {
+  document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+  document.querySelectorAll(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === `tab-${tab}`));
+  if (tab === "hardware") {
+    setTimeout(() => mainViewer.render(), 40);
+  }
+}
+
 function escapeHtml(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
@@ -106,6 +132,7 @@ function applyParsedPcb(pcb) {
   });
 
   miniViewer.setData(pcb);
+  updateGuideStage(2);
 }
 
 async function handleFileUpload(file) {
@@ -266,11 +293,14 @@ function renderOutputs(res) {
   if (swKeys.length) selectSwFile(swKeys.includes("host_test.py") ? "host_test.py" : swKeys[0]);
   $("simLog").style.display = "none";
   $("simMetrics").style.display = "none";
+  $("simWaveform").style.display = "none";
   $("simVerdict").innerHTML = '<span style="color:var(--text-muted);">就绪：选择正常或故障场景后点击「运行仿真测试」。</span>';
   $("runSimBtn").disabled = false;
+  updateGuideStage(3);
 
   // 3. Hardware Tab
   mainViewer.setData(res.hardware.preview);
+  renderPcbQuickChips(res.hardware.preview);
   renderComponentInspector(null);
   renderSchematicSvg(res.hardware.preview, res.plan);
 
@@ -352,7 +382,25 @@ function selectHwFile(fname) {
   });
 }
 
+function renderPcbQuickChips(preview) {
+  const box = $("pcbQuickChips");
+  if (!box) return;
+  box.innerHTML = '<span style="font-size:11.5px; color:var(--text-muted);">快速定位器件：</span>';
+  (preview.components || []).forEach((c) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chip";
+    btn.dataset.ref = c.ref;
+    btn.textContent = `${c.ref} (${c.value})`;
+    btn.onclick = () => mainViewer.selectComponentByRef(c.ref);
+    box.appendChild(btn);
+  });
+}
+
 function renderComponentInspector(comp) {
+  document.querySelectorAll("#pcbQuickChips .chip").forEach((el) => {
+    el.classList.toggle("active-chip", Boolean(comp && el.dataset.ref === comp.ref));
+  });
   const bar = $("pcbInspectorBar");
   if (!comp) {
     bar.innerHTML = "<span>提示：支持鼠标滚轮缩放、拖拽平移；点击 PCB 上的器件可查看详细焊盘网络与立创料号。</span>";
@@ -507,6 +555,8 @@ async function runSimulation() {
       </div>
     `;
 
+    renderSimWaveform(sim, vrefFrame);
+
     $("simVerdict").innerHTML = sim.passed
       ? `<span class="pill pill-ok">仿真通过</span> <span style="margin-left:6px; color:#a7f3d0;">${escapeHtml(sim.advice)}</span>`
       : `<span class="pill pill-warn">仿真拦截/未通过</span> <span style="margin-left:6px; color:#fde68a;">${escapeHtml(sim.advice)}</span>`;
@@ -529,6 +579,39 @@ async function runSimulation() {
   } finally {
     $("runSimBtn").disabled = false;
   }
+}
+
+function renderSimWaveform(sim, vrefFrame) {
+  const wfEl = $("simWaveform");
+  if (!wfEl) return;
+  const frames = sim.frames || [];
+  const mv = vrefFrame?.rx?.result?.mv ?? 0;
+  const valid = Boolean(vrefFrame?.rx?.result?.valid);
+  const pct = Math.max(2, Math.min(100, Math.round((mv / 5500) * 100)));
+
+  const segWidth = Math.max(46, Math.floor(680 / Math.max(1, frames.length)));
+  let pulses = "";
+  frames.forEach((f, idx) => {
+    const x = 10 + idx * segWidth;
+    const color = f.rx.ok ? "#10b981" : "#ef4444";
+    const mid = x + segWidth * 0.45;
+    pulses += `
+      <polyline points="${x},26 ${x+6},26 ${x+8},10 ${mid},10 ${mid+2},26 ${x+segWidth-6},26" fill="none" stroke="${color}" stroke-width="1.6"/>
+      <text x="${x + segWidth * 0.42}" y="39" fill="#94a3b8" font-size="8.5" text-anchor="middle">${escapeHtml(f.step.slice(0, 10))}</text>
+    `;
+  });
+
+  wfEl.style.display = "block";
+  wfEl.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; color:var(--text-muted); margin-bottom:6px;">
+      <span class="mono">LOGIC BUS TIMING (USB CDC JSON v1)</span>
+      <span class="mono">VTref: <strong style="color:${valid ? "#6ee7b7" : "#fcd34d"};">${mv} mV</strong> [1.65V ~ 5.25V 窗口]</span>
+    </div>
+    <div style="height:6px; background:#111927; border-radius:3px; overflow:hidden; margin-bottom:6px;">
+      <div style="width:${pct}%; height:100%; background:${valid ? "linear-gradient(90deg,#06b6d4,#10b981)" : "#ef4444"};"></div>
+    </div>
+    <svg viewBox="0 0 ${Math.max(700, 20 + frames.length * segWidth)} 44" width="100%" height="44" xmlns="http://www.w3.org/2000/svg">${pulses}</svg>
+  `;
 }
 
 async function exportZip() {
@@ -588,6 +671,19 @@ $("clearPcbBtn").addEventListener("click", () => {
   $("pcbSummaryCard").style.display = "none";
   $("pcbFormatBadge").textContent = "可选 / 支持多格式";
   fileInput.value = "";
+  updateGuideStage(1);
+});
+
+document.querySelectorAll(".scenario-card[data-scenario]").forEach((card) => {
+  card.addEventListener("click", async () => {
+    card.disabled = true;
+    try {
+      await loadExample(card.dataset.scenario);
+      await generateAll();
+    } finally {
+      card.disabled = false;
+    }
+  });
 });
 
 $("quickDemoBtn").addEventListener("click", async () => {
@@ -604,17 +700,13 @@ $("generateBtn").addEventListener("click", generateAll);
 $("runSimBtn").addEventListener("click", runSimulation);
 $("exportZipBtn").addEventListener("click", exportZip);
 $("exportZipBtn2").addEventListener("click", exportZip);
+$("gotoSwBtn").addEventListener("click", () => switchMainTab("software"));
+$("gotoHwBtn").addEventListener("click", () => switchMainTab("hardware"));
+$("overviewExportBtn").addEventListener("click", exportZip);
 
 // Main Output Tabs
 document.querySelectorAll(".tab-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const tab = btn.dataset.tab;
-    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
-    document.querySelectorAll(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === `tab-${tab}`));
-    if (tab === "hardware") {
-      setTimeout(() => mainViewer.render(), 40);
-    }
-  });
+  btn.addEventListener("click", () => switchMainTab(btn.dataset.tab));
 });
 
 // Hardware Sub-views

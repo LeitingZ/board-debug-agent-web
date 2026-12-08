@@ -19,7 +19,7 @@
       <div>
         <div class="brand-title-row">
           <div class="brand-title">板卡调试助手 AI 软硬件协同工作台</div>
-          <span class="brand-tag">嘉立创 EDA AI 生态赛</span>
+          <span class="brand-tag"><span class="led-dot"></span>嘉立创 EDA AI 生态赛</span>
         </div>
         <div class="brand-sub">
           面向嘉立创 EDA 工程与实物通信测试 ·
@@ -36,13 +36,26 @@
     </div>
   </header>
 
+  <section class="guide-strip" aria-label="新手快速引导">
+    <div class="guide-shell">
+      <div class="guide-steps">
+        <span id="guideStep1" class="guide-step active"><span class="guide-num">01</span> 上传 PCB / 或直接点选右侧场景卡片</span>
+        <span class="guide-arrow">→</span>
+        <span id="guideStep2" class="guide-step"><span class="guide-num">02</span> 选择/描述需要测试的功能（参数默认即可）</span>
+        <span class="guide-arrow">→</span>
+        <span id="guideStep3" class="guide-step"><span class="guide-num">03</span> 一键生成固件、仿真验证与 2D 测试板 PCB</span>
+      </div>
+      <span style="font-size:12px; color:var(--text-muted);">新手建议：无需准备文件，直接点击下方任意示例卡片即可体验完整流程</span>
+    </div>
+  </section>
+
   <main class="workspace">
     <!-- Left Column: Inputs -->
     <section class="left-col">
       <!-- Input 1: PCB File -->
       <div class="panel">
         <div class="panel-header">
-          <div class="panel-title"><span class="step-badge">1</span> 上传被测板卡 PCB / EDA 文件</div>
+          <div class="panel-title"><span class="step-badge">1</span> 上传被测板卡 PCB / EDA 文件 <span class="ch-label">CH-01</span></div>
           <span class="pill pill-info" id="pcbFormatBadge">可选 / 支持多格式</span>
         </div>
 
@@ -95,7 +108,7 @@
       <!-- Input 2: Functional Test Description -->
       <div class="panel">
         <div class="panel-header">
-          <div class="panel-title"><span class="step-badge">2</span> 描述板卡需要测试的功能</div>
+          <div class="panel-title"><span class="step-badge">2</span> 描述板卡需要测试的功能 <span class="ch-label">CH-02</span></div>
         </div>
 
         <textarea id="promptInput" class="prompt-box" placeholder="例如：测试板卡上的 AHT20 温湿度传感器 I²C 通信，每隔2秒采样5次并校验 CRC8；同时核对 J1 接口线序并生成 RP2040-Zero 测试程序与测试夹具 PCB。"></textarea>
@@ -133,8 +146,9 @@
             <input id="intervalInput" type="number" min="0.5" max="60" step="0.5" value="2" />
           </div>
         </div>
+        <p class="helper-tip">新手提示：不熟悉硬件参数时保持默认（RP2040-Zero / 3.3V）即可，固件通信前会自动检测目标板 VTref 电平。</p>
 
-        <button id="generateBtn" class="btn btn-primary cta-btn">
+        <button type="button" id="generateBtn" class="btn btn-primary cta-btn">
           启动 AI Agent 生成软件测试程序 &amp; 硬件 PCB 设计
         </button>
       </div>
@@ -183,27 +197,47 @@
 
         <div id="emptyOutputState" class="empty-state">
           <div class="empty-hero">
-            <h3>AI 软硬件协同设计与自动测试工作台</h3>
-            <p>导入被测板卡 PCB / 网表并描述测试目标，AI Agent 将自动完成引脚体检，并同步生成可烧录的固件测试程序与可打样的测试夹具 PCB。</p>
-            <button type="button" id="quickDemoBtn" class="btn btn-primary">一键体验：加载 RS-485 + CAN 工业板并生成方案</button>
+            <h3>选择一个真实工程场景，立即体验 AI 软硬件协同生成</h3>
+            <p>如果您手头暂时没有 PCB 文件，点击下方任意一张卡片，工作台将自动载入工程并生成可运行的测试固件与 2D 测试板 PCB。</p>
+            <button type="button" id="quickDemoBtn" class="btn btn-primary">⚡ 一键体验：加载 RS-485 + CAN 工业板并生成方案</button>
           </div>
 
-          <div class="feature-cards">
-            <div class="feature-card">
-              <div class="feature-card-tag">01 · EDA / PCB DIAGNOSIS</div>
-              <div class="feature-card-title">多格式网表解析与防呆体检</div>
-              <div class="feature-card-desc">自动识别 I²C / SPI / UART / RS-485 / CAN 引脚，精准排查 SDA/SCL 反接、缺上拉电阻及共地缺失风险。</div>
-            </div>
-            <div class="feature-card">
-              <div class="feature-card-tag">02 · TEST FIRMWARE &amp; RUNNER</div>
-              <div class="feature-card-title">软件输出：测试固件与校验脚本</div>
-              <div class="feature-card-desc">生成符合 CDC JSON v1 协议的 RP2040-Zero MicroPython 固件、上位机自动化测试脚本与故障注入仿真器。</div>
-            </div>
-            <div class="feature-card">
-              <div class="feature-card-tag">03 · FIXTURE PCB &amp; BOM</div>
-              <div class="feature-card-title">硬件输出：测试夹具 PCB 与立创 BOM</div>
-              <div class="feature-card-desc">输出交互式 2D 多层 PCB、KiCad 原理图/PCB、嘉立创 EDA JSON 及含立创商城料号的 BOM，支持一键打包下载。</div>
-            </div>
+          <div class="scenario-grid">
+            <button type="button" class="scenario-card" data-scenario="aht20_sensor_board.kicad_pcb">
+              <div>
+                <div class="scenario-top">
+                  <span class="scenario-badge">新手推荐 · I²C</span>
+                  <span class="mono" style="font-size:11px; color:var(--text-dim);">.kicad_pcb</span>
+                </div>
+                <div class="scenario-title">AHT20 温湿度传感板测试</div>
+                <div class="scenario-desc">解析 KiCad PCB 焊盘与网络，生成 RP2040-Zero 连续采样固件、CRC8 校验脚本与 I²C 电平适配夹具 PCB。</div>
+              </div>
+              <div class="scenario-cta">点击一键加载并生成 →</div>
+            </button>
+
+            <button type="button" class="scenario-card" data-scenario="tmp117-after.xml">
+              <div>
+                <div class="scenario-top">
+                  <span class="scenario-badge" style="color:#fcd34d; border-color:rgba(245,158,11,0.35); background:rgba(245,158,11,0.12);">防呆排错 · 线序检查</span>
+                  <span class="mono" style="font-size:11px; color:var(--text-dim);">.xml</span>
+                </div>
+                <div class="scenario-title">TMP117 错线排查案例</div>
+                <div class="scenario-desc">自动识别 J1 Pin3/Pin4 的 SDA/SCL 交叉反接问题，生成温度芯片 ID(0x0117) 只读验证程序与交叉适配板。</div>
+              </div>
+              <div class="scenario-cta">点击一键加载并生成 →</div>
+            </button>
+
+            <button type="button" class="scenario-card" data-scenario="industrial_rs485_can.json">
+              <div>
+                <div class="scenario-top">
+                  <span class="scenario-badge" style="color:#6ee7b7; border-color:rgba(16,185,129,0.35); background:rgba(16,185,129,0.12);">工业多总线 · JLCEDA</span>
+                  <span class="mono" style="font-size:11px; color:var(--text-dim);">.json</span>
+                </div>
+                <div class="scenario-title">工业 RS-485 + CAN 通信板</div>
+                <div class="scenario-desc">同时覆盖 Modbus RTU CRC16 校验与 CAN 总线帧 ACK 应答，输出含 MAX3485、TJA1051 与 120Ω 终端开关的测试 PCB。</div>
+              </div>
+              <div class="scenario-cta">点击一键加载并生成 →</div>
+            </button>
           </div>
         </div>
 
@@ -235,6 +269,12 @@
 
             <div class="panel-title" style="font-size:14px; margin:14px 0 8px;">台架验收检查项</div>
             <div id="checklistBox" class="diag-list"></div>
+
+            <div class="next-actions-bar">
+              <button type="button" id="gotoSwBtn" class="btn btn-emerald">下一步：查看测试程序并运行仿真 →</button>
+              <button type="button" id="gotoHwBtn" class="btn">查看 2D 测试板 PCB 设计 →</button>
+              <button type="button" id="overviewExportBtn" class="btn">打包下载全部文件 (.zip)</button>
+            </div>
           </div>
 
           <!-- Tab 2: Software Output -->
@@ -272,6 +312,7 @@
                 </div>
               </div>
               <div id="simMetrics" class="sim-metrics" style="display:none;"></div>
+              <div id="simWaveform" class="sim-waveform" style="display:none;"></div>
               <div id="simVerdict" style="margin-top:8px; font-size:12.5px;"></div>
               <div id="simLog" class="sim-log" style="display:none;"></div>
             </div>
@@ -302,6 +343,7 @@
                   <button id="zoomResetBtn" class="btn btn-sm">适应视图</button>
                 </div>
               </div>
+              <div id="pcbQuickChips" class="pcb-quick-chips"></div>
               <div class="pcb-canvas-shell">
                 <canvas id="mainPcbCanvas"></canvas>
               </div>

@@ -22,6 +22,7 @@ export class PCBViewer {
     this.panY = 0;
     this.selectedRef = null;
     this.hoverRef = null;
+    this.cursorMm = null;
     this._dragging = false;
     this._dragStart = { x: 0, y: 0 };
 
@@ -53,6 +54,14 @@ export class PCBViewer {
 
   zoomBy(factor) {
     this.zoom = Math.max(0.4, Math.min(6.0, this.zoom * factor));
+    this.render();
+  }
+
+  selectComponentByRef(ref) {
+    if (!this.data || !this.data.components) return;
+    const comp = this.data.components.find((c) => c.ref === ref) || null;
+    this.selectedRef = comp ? comp.ref : null;
+    this.onSelectComponent(comp);
     this.render();
   }
 
@@ -118,12 +127,16 @@ export class PCBViewer {
       }
       if (e.target === this.canvas && this.data) {
         const pt = this._screenToBoard(e.clientX - rect.left, e.clientY - rect.top);
+        this.cursorMm = pt;
         const hit = this._findComponentAt(pt.x, pt.y);
         const nextHover = hit ? hit.ref : null;
-        if (nextHover !== this.hoverRef) {
+        if (nextHover !== this.hoverRef || this.interactive) {
           this.hoverRef = nextHover;
           this.render();
         }
+      } else if (this.cursorMm) {
+        this.cursorMm = null;
+        this.render();
       }
     });
 
@@ -279,19 +292,58 @@ export class PCBViewer {
           }
 
           if ((t.scale >= 14 || isSelected || isHovered) && p.net) {
-            ctx.fillStyle = isSelected || isHovered ? "#fef08a" : "rgba(226, 232, 240, 0.85)";
             ctx.font = "9px monospace";
+            const tw = ctx.measureText(p.net).width;
             if ((c.pins || []).length > 4 && Math.abs(p.dx || 0) > 0.5) {
               const isLeft = p.dx < 0;
+              const tx = px + (isLeft ? -pw / 2 - 5 : pw / 2 + 5);
+              ctx.fillStyle = "rgba(4, 7, 12, 0.88)";
+              ctx.fillRect(isLeft ? tx - tw - 3 : tx - 2, py - 6, tw + 5, 11);
+              ctx.fillStyle = isSelected || isHovered ? "#67e8f9" : "rgba(226, 232, 240, 0.9)";
               ctx.textAlign = isLeft ? "right" : "left";
-              ctx.fillText(p.net, px + (isLeft ? -pw / 2 - 4 : pw / 2 + 4), py + 3);
+              ctx.fillText(p.net, tx, py + 3);
             } else {
+              ctx.fillStyle = "rgba(4, 7, 12, 0.85)";
+              ctx.fillRect(px - tw / 2 - 2, py + ph / 2 + 1, tw + 4, 10);
+              ctx.fillStyle = isSelected || isHovered ? "#67e8f9" : "rgba(226, 232, 240, 0.9)";
               ctx.textAlign = "center";
               ctx.fillText(p.net, px, py + ph / 2 + 9);
             }
           }
         }
       }
+    }
+
+    // 6. Industrial CAD Crosshair & Telemetry HUD
+    if (this.interactive) {
+      if (this.cursorMm && this.cursorMm.x >= 0 && this.cursorMm.x <= t.bw && this.cursorMm.y >= 0 && this.cursorMm.y <= t.bh) {
+        const sx = toX(this.cursorMm.x);
+        const sy = toY(this.cursorMm.y);
+        ctx.save();
+        ctx.strokeStyle = "rgba(34, 211, 238, 0.25)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(sx, toY(0));
+        ctx.lineTo(sx, toY(t.bh));
+        ctx.moveTo(toX(0), sy);
+        ctx.lineTo(toX(t.bw), sy);
+        ctx.stroke();
+        ctx.restore();
+      }
+      const coordStr = this.cursorMm
+        ? `X: ${this.cursorMm.x.toFixed(1)}mm  Y: ${this.cursorMm.y.toFixed(1)}mm  |  ZOOM: ${Math.round(this.zoom * 100)}%`
+        : `BOARD: ${t.bw}×${t.bh}mm  |  ZOOM: ${Math.round(this.zoom * 100)}%`;
+      ctx.font = "11px monospace";
+      const hudW = ctx.measureText(coordStr).width + 18;
+      ctx.fillStyle = "rgba(8, 12, 19, 0.88)";
+      ctx.strokeStyle = "rgba(55, 74, 103, 0.8)";
+      ctx.lineWidth = 1;
+      ctx.fillRect(rect.width - hudW - 10, rect.height - 28, hudW, 20);
+      ctx.strokeRect(rect.width - hudW - 10, rect.height - 28, hudW, 20);
+      ctx.fillStyle = "#67e8f9";
+      ctx.textAlign = "right";
+      ctx.fillText(coordStr, rect.width - 19, rect.height - 14);
     }
   }
 }
