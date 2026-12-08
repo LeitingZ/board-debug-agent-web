@@ -1,0 +1,112 @@
+{
+  "editorVersion": "2.2.28",
+  "source": "JLCEDA_Pro_Export",
+  "board": {
+    "name": "Industrial_RS485_CAN_Node",
+    "width_mm": 54.0,
+    "height_mm": 38.0,
+    "layers": 2
+  },
+  "components": [
+    {
+      "ref": "J4",
+      "value": "RS485_3P_3.81",
+      "footprint": "Phoenix_MC_1.5_3-G-3.81",
+      "x": 8.0,
+      "y": 11.0,
+      "pins": [
+        {"pin": "1", "net": "RS485_A", "dx": 0, "dy": -3.81},
+        {"pin": "2", "net": "RS485_B", "dx": 0, "dy": 0},
+        {"pin": "3", "net": "GND", "dx": 0, "dy": 3.81}
+      ]
+    },
+    {
+      "ref": "J5",
+      "value": "CAN_3P_5.08",
+      "footprint": "Phoenix_MSTB_2.5_3-G-5.08",
+      "x": 8.0,
+      "y": 27.0,
+      "pins": [
+        {"pin": "1", "net": "CANH", "dx": 0, "dy": -5.08},
+        {"pin": "2", "net": "CANL", "dx": 0, "dy": 0},
+        {"pin": "3", "net": "GND", "dx": 0, "dy": 5.08}
+      ]
+    },
+    {
+      "ref": "J1",
+      "value": "I2C_AUX_4P",
+      "footprint": "PinHeader_1x04_P2.54mm",
+      "x": 47.0,
+      "y": 19.0,
+      "pins": [
+        {"pin": "1", "net": "GND", "dx": 0, "dy": -3.81},
+        {"pin": "2", "net": "3V3", "dx": 0, "dy": -1.27},
+        {"pin": "3", "net": "I2C_SDA", "dx": 0, "dy": 1.27},
+        {"pin": "4", "net": "I2C_SCL", "dx": 0, "dy": 3.81}
+      ]
+    },
+    {
+      "ref": "U2",
+      "value": "MAX3485ESA+",
+      "footprint": "SOIC-8",
+      "x": 24.0,
+      "y": 11.0,
+      "pins": [
+        {"pin": "1", "net": "UART_RX", "dx": -2.5, "dy": -1.9},
+        {"pin": "2", "net": "RS485_RE_N", "dx": -2.5, "dy": -0.63},
+        {"pin": "3", "net": "RS485_DE", "dx": -2.5, "dy": 0.63},
+        {"pin": "4", "net": "UART_TX", "dx": -2.5, "dy": 1.9},
+        {"pin": "5", "net": "GND", "dx": 2.5, "dy": 1.9},
+        {"pin": "6", "net": "RS485_A", "dx": 2.5, "dy": 0.63},
+        {"pin": "7", "net": "RS485_B", "dx": 2.5, "dy": -0.63},
+        {"pin": "8", "net": "3V3", "dx": 2.5, "dy": -1.9}
+      ]
+    },
+    {
+      "ref": "U3",
+      "value": "TJA1051T/3",
+      "footprint": "SOIC-8",
+      "x": 24.0,
+      "y": 27.0,
+      "pins": [
+        {"pin": "1", "net": "CAN_TXD", "dx": -2.5, "dy": -1.9},
+        {"pin": "2", "net": "GND", "dx": -2.5, "dy": -0.63},
+        {"pin": "3", "net": "3V3", "dx": -2.5, "dy": 0.63},
+        {"pin": "4", "net": "CAN_RXD", "dx": -2.5, "dy": 1.9},
+        {"pin": "5", "net": "3V3", "dx": 2.5, "dy": 1.9},
+        {"pin": "6", "net": "CANL", "dx": 2.5, "dy": 0.63},
+        {"pin": "7", "net": "CANH", "dx": 2.5, "dy": -0.63},
+        {"pin": "8", "net": "CAN_STB", "dx": 2.5, "dy": -1.9}
+      ]
+    },
+    {
+      "ref": "R10",
+      "value": "120R",
+      "footprint": "R_0603",
+      "x": 15.5,
+      "y": 11.0,
+      "pins": [
+        {"pin": "1", "net": "RS485_A", "dx": 0, "dy": -0.8},
+        {"pin": "2", "net": "RS485_B", "dx": 0, "dy": 0.8}
+      ]
+    },
+    {
+      "ref": "R11",
+      "value": "120R",
+      "footprint": "R_0603",
+      "x": 15.5,
+      "y": 27.0,
+      "pins": [
+        {"pin": "1", "net": "CANH", "dx": 0, "dy": -0.8},
+        {"pin": "2", "net": "CANL", "dx": 0, "dy": 0.8}
+      ]
+    }
+  ],
+  "tracks": [
+    {"net": "RS485_A", "layer": "F.Cu", "width": 0.35, "points": [[8.0, 7.19], [15.5, 10.2], [26.5, 11.63]]},
+    {"net": "RS485_B", "layer": "F.Cu", "width": 0.35, "points": [[8.0, 11.0], [15.5, 11.8], [26.5, 10.37]]},
+    {"net": "CANH", "layer": "F.Cu", "width": 0.35, "points": [[8.0, 21.92], [15.5, 26.2], [26.5, 26.37]]},
+    {"net": "CANL", "layer": "F.Cu", "width": 0.35, "points": [[8.0, 27.0], [15.5, 27.8], [26.5, 27.63]]},
+    {"net": "GND", "layer": "B.Cu", "width": 0.5, "points": [[8.0, 14.81], [8.0, 32.08], [47.0, 15.19]]}
+  ]
+}
