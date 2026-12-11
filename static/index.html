@@ -437,10 +437,14 @@
             <div class="sim-box">
               <div class="sim-controls">
                 <div>
-                  <strong>USB CDC JSON v1 通信仿真验证</strong>
-                  <span style="font-size:12px; color:var(--ink-muted); margin-left:8px;">实时运行生成的 host_test.py 通信序列</span>
+                  <strong>USB CDC JSON v1 通信验证（仿真 / 实物串口）</strong>
+                  <span style="font-size:12px; color:var(--ink-muted); margin-left:8px;">支持离线故障仿真或直连 COM 口实物测试</span>
                 </div>
-                <div style="display:flex; gap:8px; align-items:center;">
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                  <select id="simTransportMode" aria-label="通信验证方式">
+                    <option value="simulation">离线仿真模式</option>
+                    <option value="serial">实物串口 (USB CDC)</option>
+                  </select>
                   <select id="simFaultSelect">
                     <option value="normal">正常通信验收</option>
                     <option value="crc">注入故障: CRC 校验错误</option>
@@ -448,6 +452,11 @@
                     <option value="vref_missing">注入故障: VTref 掉电保护</option>
                     <option value="sda_scl_swapped">注入故障: SDA/SCL 反接</option>
                   </select>
+                  <span id="serialPortControls" style="display:none; align-items:center; gap:6px;">
+                    <select id="serialPortSelect" aria-label="选择串口"></select>
+                    <button type="button" id="refreshPortsBtn" class="btn btn-sm">刷新串口</button>
+                    <button type="button" id="liveSyncBtn" class="btn btn-emerald btn-sm">开始实时同步</button>
+                  </span>
                   <button type="button" id="runSimBtn" class="btn btn-primary btn-sm">运行仿真测试</button>
                 </div>
               </div>

@@ -5,6 +5,10 @@ const state = {
   result: null,
   currentSwFile: null,
   currentHwFile: null,
+  liveSync: {
+    active: false,
+    frames: [],
+  },
   llm: {
     mode: "offline",
     base_url: "https://api.openai.com/v1",
@@ -522,38 +526,91 @@ function renderSchematicSvg(preview, plan) {
   $("schSvgWrap").innerHTML = `<svg viewBox="0 0 ${width} ${height}" width="100%" xmlns="http://www.w3.org/2000/svg">${nodesSvg}</svg>`;
 }
 
+async function refreshSerialPorts() {
+  const sel = $("serialPortSelect");
+  if (!sel) return;
+  try {
+    const resp = await fetch("/api/serial/ports");
+    const data = await resp.json();
+    const ports = data.ports || [];
+    sel.innerHTML = "";
+    if (!ports.length) {
+      const opt = document.createElement("option");
+      opt.value = "";
+      opt.textContent = "未检测到串口设备";
+      sel.appendChild(opt);
+    } else {
+      ports.forEach((p) => {
+        const opt = document.createElement("option");
+        opt.value = p.port;
+        opt.textContent = `${p.port} (${p.description})`;
+        sel.appendChild(opt);
+      });
+    }
+  } catch (err) {
+    console.error("Failed to list serial ports", err);
+  }
+}
+
 async function runSimulation() {
   if ($("runSimBtn").disabled) return;
   if (!state.result) {
-    $("simVerdict").innerHTML = '<span class="pill pill-warn">请先生成测试方案后再运行仿真。</span>';
+    $("simVerdict").innerHTML = '<span class="pill pill-warn">请先生成测试方案后再运行验证。</span>';
     return;
   }
+  const mode = $("simTransportMode") ? $("simTransportMode").value : "simulation";
   const fault = $("simFaultSelect").value;
+  const port = $("serialPortSelect") ? $("serialPortSelect").value : "";
+
+  if (mode === "serial" && !port) {
+    $("simVerdict").innerHTML = '<span class="pill pill-warn">未检测到可用串口，请连接 RP2040 后点击「刷新串口」。</span>';
+    return;
+  }
+
   $("runSimBtn").disabled = true;
-  $("simVerdict").innerHTML = '<span class="pill pill-info">正在运行 USB CDC v1 仿真...</span>';
+  $("simVerdict").innerHTML = mode === "serial"
+    ? `<span class="pill pill-info">正在连接 ${escapeHtml(port)} 执行实物通信验证...</span>`
+    : '<span class="pill pill-info">正在运行 USB CDC v1 仿真...</span>';
+
   try {
-    const resp = await fetch("/api/simulate", {
+    const endpoint = mode === "serial" ? "/api/serial/run" : "/api/simulate";
+    const reqBody = mode === "serial"
+      ? { port, plan: state.result.plan, count: 3, interval_s: 0.8 }
+      : { plan: state.result.plan, fault };
+    const resp = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ plan: state.result.plan, fault }),
+      body: JSON.stringify(reqBody),
     });
     const data = await resp.json();
-    if (!resp.ok || !data.ok) throw new Error(data.error || "仿真失败");
+    if (!resp.ok || !data.ok) throw new Error(data.error || "验证失败");
     const sim = data.simulation;
     const vrefFrame = (sim.frames || []).find((f) => f.step === "check_vtref");
-    const vrefText = vrefFrame && vrefFrame.rx && vrefFrame.rx.result
-      ? `${vrefFrame.rx.result.mv} mV (${vrefFrame.rx.result.valid ? "有效" : "异常"})`
-      : "—";
+    const sensorFrame = [...(sim.frames || [])].reverse().find((f) => f.rx && f.rx.ok && f.rx.result && f.rx.result.temperature_C !== undefined);
+
+    let middleLabel = "VTref 监测";
+    let middleValue = "—";
+    let middleOk = true;
+    if (sensorFrame && mode === "serial") {
+      middleLabel = "实测温湿度";
+      const r = sensorFrame.rx.result;
+      middleValue = r.humidity_pct !== undefined ? `${r.temperature_C} °C / ${r.humidity_pct} %RH` : `${r.temperature_C} °C`;
+      middleOk = true;
+    } else if (vrefFrame && vrefFrame.rx && vrefFrame.rx.result) {
+      middleValue = `${vrefFrame.rx.result.mv} mV (${vrefFrame.rx.result.valid ? "有效" : "异常"})`;
+      middleOk = Boolean(vrefFrame.rx.result.valid);
+    }
+
     const metricsEl = $("simMetrics");
     metricsEl.style.display = "grid";
     metricsEl.innerHTML = `
       <div class="stat-box">
-        <div class="stat-label">CDC 交互帧数</div>
+        <div class="stat-label">CDC 交互帧数 (${escapeHtml(sim.source || "sim")})</div>
         <div class="stat-value">${(sim.frames || []).length} 帧</div>
       </div>
       <div class="stat-box">
-        <div class="stat-label">VTref 监测</div>
-        <div class="stat-value" style="color:${vrefFrame?.rx?.result?.valid ? "#0f6b43" : "#b45309"};">${escapeHtml(vrefText)}</div>
+        <div class="stat-label">${middleLabel}</div>
+        <div class="stat-value" style="color:${middleOk ? "#0f6b43" : "#b45309"};">${escapeHtml(middleValue)}</div>
       </div>
       <div class="stat-box">
         <div class="stat-label">测试结论</div>
@@ -564,8 +621,8 @@ async function runSimulation() {
     renderSimWaveform(sim, vrefFrame);
 
     $("simVerdict").innerHTML = sim.passed
-      ? `<span class="pill pill-ok">仿真通过</span> <span style="margin-left:6px; color:#065f46; font-weight:600;">${escapeHtml(sim.advice)}</span>`
-      : `<span class="pill pill-warn">仿真拦截/未通过</span> <span style="margin-left:6px; color:#92400e; font-weight:600;">${escapeHtml(sim.advice)}</span>`;
+      ? `<span class="pill pill-ok">${mode === "serial" ? "实物验证通过" : "仿真通过"}</span> <span style="margin-left:6px; color:#065f46; font-weight:600;">${escapeHtml(sim.advice)}</span>`
+      : `<span class="pill pill-warn">${mode === "serial" ? "实物验证未通过" : "仿真拦截/未通过"}</span> <span style="margin-left:6px; color:#92400e; font-weight:600;">${escapeHtml(sim.advice)}</span>`;
     updateGuideStage(4);
 
     const logEl = $("simLog");
@@ -588,13 +645,120 @@ async function runSimulation() {
   }
 }
 
+function stopLiveSync() {
+  state.liveSync.active = false;
+  const btn = $("liveSyncBtn");
+  if (btn) {
+    btn.textContent = "开始实时同步";
+    btn.classList.remove("btn-gold");
+    btn.classList.add("btn-emerald");
+  }
+  if ($("runSimBtn")) $("runSimBtn").disabled = false;
+}
+
+async function toggleLiveSync() {
+  if (state.liveSync.active) {
+    stopLiveSync();
+    return;
+  }
+  if (!state.result) {
+    $("simVerdict").innerHTML = '<span class="pill pill-warn">请先生成测试方案后再开启实时同步。</span>';
+    return;
+  }
+  const port = $("serialPortSelect") ? $("serialPortSelect").value : "";
+  if (!port) {
+    $("simVerdict").innerHTML = '<span class="pill pill-warn">未检测到可用串口，请连接 RP2040 后点击「刷新串口」。</span>';
+    return;
+  }
+
+  state.liveSync.active = true;
+  state.liveSync.frames = [];
+  const btn = $("liveSyncBtn");
+  btn.textContent = "停止实时同步";
+  btn.classList.remove("btn-emerald");
+  btn.classList.add("btn-gold");
+  $("runSimBtn").disabled = true;
+
+  let round = 0;
+  while (state.liveSync.active) {
+    round += 1;
+    try {
+      const resp = await fetch("/api/serial/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ port, plan: state.result.plan, count: 1, interval_s: 0.2 }),
+      });
+      const data = await resp.json();
+      if (!state.liveSync.active) break;
+      if (!resp.ok || !data.ok) throw new Error(data.error || "串口读取失败");
+      const sim = data.simulation;
+      const newFrames = (sim.frames || []).filter((f) => round === 1 || f.step !== "bridge_info");
+      newFrames.forEach((f) => {
+        state.liveSync.frames.push({ ...f, step: `${f.step}#${round}` });
+      });
+      if (state.liveSync.frames.length > 20) {
+        state.liveSync.frames = state.liveSync.frames.slice(-20);
+      }
+
+      const sensorFrame = [...state.liveSync.frames].reverse().find((f) => f.rx && f.rx.ok && f.rx.result && f.rx.result.temperature_C !== undefined);
+      const middleValue = sensorFrame
+        ? (sensorFrame.rx.result.humidity_pct !== undefined
+          ? `${sensorFrame.rx.result.temperature_C} °C / ${sensorFrame.rx.result.humidity_pct} %RH`
+          : `${sensorFrame.rx.result.temperature_C} °C`)
+        : "—";
+
+      const metricsEl = $("simMetrics");
+      metricsEl.style.display = "grid";
+      metricsEl.innerHTML = `
+        <div class="stat-box">
+          <div class="stat-label">实时同步帧数 (${escapeHtml(port)})</div>
+          <div class="stat-value">${state.liveSync.frames.length} 帧 (第 ${round} 轮)</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">实时温湿度</div>
+          <div class="stat-value" style="color:#0f6b43;">${escapeHtml(middleValue)}</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">同步状态</div>
+          <div class="stat-value" style="color:${sim.passed ? "#0f6b43" : "#b45309"};">${sim.passed ? "LIVE OK" : "ERROR"}</div>
+        </div>
+      `;
+
+      renderSimWaveform({ ...sim, frames: state.liveSync.frames }, null);
+
+      $("simVerdict").innerHTML = sim.passed
+        ? `<span class="pill pill-ok">实时同步中</span> <span style="margin-left:6px; color:#065f46; font-weight:600;">串口 ${escapeHtml(port)} 连续监测正常（每 1.5 秒自动刷新）</span>`
+        : `<span class="pill pill-warn">同步异常</span> <span style="margin-left:6px; color:#92400e; font-weight:600;">${escapeHtml(sim.advice)}</span>`;
+
+      const logEl = $("simLog");
+      logEl.style.display = "block";
+      logEl.innerHTML = "";
+      [...state.liveSync.frames].reverse().forEach((f) => {
+        const rxDiv = document.createElement("div");
+        rxDiv.className = "sim-line " + (f.rx.ok ? "sim-rx-ok" : "sim-rx-err");
+        rxDiv.textContent = `[${f.step}] RX <- ${JSON.stringify(f.rx)}`;
+        logEl.appendChild(rxDiv);
+      });
+    } catch (err) {
+      $("simVerdict").innerHTML = `<span class="pill pill-warn">实时同步中断</span> <span style="margin-left:6px;">${escapeHtml(err.message)}</span>`;
+      stopLiveSync();
+      break;
+    }
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+}
+
 function renderSimWaveform(sim, vrefFrame) {
   const wfEl = $("simWaveform");
   if (!wfEl) return;
   const frames = sim.frames || [];
-  const mv = vrefFrame?.rx?.result?.mv ?? 0;
-  const valid = Boolean(vrefFrame?.rx?.result?.valid);
+  const isLiveHw = sim.fault_mode === "hardware_live" && !vrefFrame;
+  const mv = isLiveHw ? 3300 : (vrefFrame?.rx?.result?.mv ?? 0);
+  const valid = isLiveHw ? sim.passed : Boolean(vrefFrame?.rx?.result?.valid);
   const pct = Math.max(2, Math.min(100, Math.round((mv / 5500) * 100)));
+  const vrefLabel = isLiveHw
+    ? `<strong style="color:#6ee7b7;">板载 3.3V 演示供电 (实物 ${escapeHtml(sim.source)})</strong>`
+    : `VTref: <strong style="color:${valid ? "#6ee7b7" : "#fcd34d"};">${mv} mV</strong> [1.65V ~ 5.25V 窗口]`;
 
   const segWidth = Math.max(46, Math.floor(680 / Math.max(1, frames.length)));
   let pulses = "";
@@ -612,7 +776,7 @@ function renderSimWaveform(sim, vrefFrame) {
   wfEl.innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; color:#94a3b8; margin-bottom:6px;">
       <span class="mono">LOGIC BUS TIMING (USB CDC JSON v1)</span>
-      <span class="mono">VTref: <strong style="color:${valid ? "#6ee7b7" : "#fcd34d"};">${mv} mV</strong> [1.65V ~ 5.25V 窗口]</span>
+      <span class="mono">${vrefLabel}</span>
     </div>
     <div style="height:6px; background:#111927; border-radius:3px; overflow:hidden; margin-bottom:6px;">
       <div style="width:${pct}%; height:100%; background:${valid ? "linear-gradient(90deg,#06b6d4,#10b981)" : "#ef4444"};"></div>
@@ -705,6 +869,22 @@ $("quickDemoBtn").addEventListener("click", async () => {
 
 $("generateBtn").addEventListener("click", generateAll);
 $("runSimBtn").addEventListener("click", runSimulation);
+if ($("simTransportMode")) {
+  $("simTransportMode").addEventListener("change", (e) => {
+    const isSerial = e.target.value === "serial";
+    if (!isSerial) stopLiveSync();
+    $("simFaultSelect").style.display = isSerial ? "none" : "inline-block";
+    $("serialPortControls").style.display = isSerial ? "inline-flex" : "none";
+    $("runSimBtn").textContent = isSerial ? "运行实物通信测试" : "运行仿真测试";
+    if (isSerial) refreshSerialPorts();
+  });
+}
+if ($("refreshPortsBtn")) {
+  $("refreshPortsBtn").addEventListener("click", refreshSerialPorts);
+}
+if ($("liveSyncBtn")) {
+  $("liveSyncBtn").addEventListener("click", toggleLiveSync);
+}
 $("exportZipBtn").addEventListener("click", exportZip);
 $("exportZipBtn2").addEventListener("click", exportZip);
 $("gotoSwBtn").addEventListener("click", () => switchMainTab("software"));
@@ -789,3 +969,4 @@ $("saveLlmBtn").addEventListener("click", () => {
 });
 
 initExamples();
+refreshSerialPorts();
