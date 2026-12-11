@@ -12,6 +12,7 @@ import zipfile
 
 from agent_engine import run_codesign_agent
 from eda_parser import parse_pcb_upload
+from serial_bridge import list_serial_ports, run_hardware_cdc
 from simulator import run_cdc_simulation
 
 
@@ -87,6 +88,12 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
         if path == "/healthz":
             return self._send_json(200, {"ok": True})
 
+        if path == "/api/serial/ports":
+            try:
+                return self._send_json(200, {"ok": True, "ports": list_serial_ports()})
+            except Exception as exc:
+                return self._send_json(500, {"ok": False, "error": str(exc)})
+
         if path == "/api/examples":
             return self._send_json(200, {"examples": EXAMPLES_META})
 
@@ -161,6 +168,17 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
             try:
                 sim = run_cdc_simulation(plan, fault=fault)
                 return self._send_json(200, {"ok": True, "simulation": sim})
+            except Exception as exc:
+                return self._send_json(400, {"ok": False, "error": str(exc)})
+
+        if path == "/api/serial/run":
+            port = (body.get("port") or "").strip()
+            plan = body.get("plan") or {}
+            count = int(body.get("count", 3))
+            interval_s = float(body.get("interval_s", 1.0))
+            try:
+                res = run_hardware_cdc(port, plan=plan, count=count, interval_s=interval_s)
+                return self._send_json(200, {"ok": True, "simulation": res})
             except Exception as exc:
                 return self._send_json(400, {"ok": False, "error": str(exc)})
 
