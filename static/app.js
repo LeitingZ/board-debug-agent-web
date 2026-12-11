@@ -9,6 +9,7 @@ const state = {
     active: false,
     frames: [],
   },
+  webSerialPort: null,
   llm: {
     mode: "offline",
     base_url: "https://api.openai.com/v1",
@@ -534,10 +535,16 @@ async function refreshSerialPorts() {
     const data = await resp.json();
     const ports = data.ports || [];
     sel.innerHTML = "";
-    if (!ports.length) {
+    if (state.webSerialPort) {
+      const wsOpt = document.createElement("option");
+      wsOpt.value = "__WEB_SERIAL__";
+      wsOpt.textContent = "本机浏览器直连串口 (Web Serial 已授权)";
+      sel.appendChild(wsOpt);
+    }
+    if (!ports.length && !state.webSerialPort) {
       const opt = document.createElement("option");
       opt.value = "";
-      opt.textContent = "未检测到串口设备";
+      opt.textContent = "云端无本地串口 · 请点右侧「浏览器直连本机串口」";
       sel.appendChild(opt);
     } else {
       ports.forEach((p) => {
@@ -550,6 +557,113 @@ async function refreshSerialPorts() {
   } catch (err) {
     console.error("Failed to list serial ports", err);
   }
+}
+
+async function connectWebSerial() {
+  if (!("serial" in navigator)) {
+    $("simVerdict").innerHTML = '<span class="pill pill-warn">当前浏览器不支持 Web Serial API，请使用最新版 Chrome / Edge（HTTPS 或 127.0.0.1）。</span>';
+    return;
+  }
+  try {
+    const port = await navigator.serial.requestPort();
+    state.webSerialPort = port;
+    await refreshSerialPorts();
+    $("serialPortSelect").value = "__WEB_SERIAL__";
+    $("simVerdict").innerHTML = '<span class="pill pill-ok">已授权本机串口</span> <span style="margin-left:6px; color:#065f46; font-weight:600;">可直接点击「运行实物通信测试」或「开始实时同步」。</span>';
+  } catch (err) {
+    if (err && err.name !== "NotFoundError") {
+      $("simVerdict").innerHTML = `<span class="pill pill-warn">串口授权失败: ${escapeHtml(err.message)}</span>`;
+    }
+  }
+}
+
+async function runViaWebSerial(plan, count, intervalS) {
+  const port = state.webSerialPort;
+  if (!port) throw new Error("请先点击「浏览器直连本机串口」选择 COM 口。");
+  if (!port.readable || !port.writable) {
+    await port.open({ baudRate: 115200 });
+  }
+  const sensors = (plan && plan.sensors) || [];
+  const op = sensors.includes("TMP117") && !sensors.includes("AHT20") ? "read_tmp117" : "read_aht20";
+  const reqs = [["bridge_info", { v: 1, id: 1, op: "info" }]];
+  for (let i = 0; i < count; i++) {
+    reqs.push([`${op}_${i + 1}`, { v: 1, id: i + 2, op }]);
+  }
+
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
+  const writer = port.writable.getWriter();
+  const reader = port.readable.getReader();
+  let buf = "";
+  const frames = [];
+
+  async function readJsonLine(timeoutMs = 2500) {
+    const deadline = Date.now() + timeoutMs;
+    while (true) {
+      const nl = buf.indexOf("\n");
+      if (nl !== -1) {
+        const line = buf.slice(0, nl).trim();
+        buf = buf.slice(nl + 1);
+        if (line) return JSON.parse(line);
+      }
+      const rem = deadline - Date.now();
+      if (rem <= 0) throw new Error("serial_timeout");
+      const res = await Promise.race([
+        reader.read(),
+        new Promise((_, rej) => setTimeout(() => rej(new Error("serial_timeout")), rem)),
+      ]);
+      if (res.done) throw new Error("serial_closed");
+      buf += decoder.decode(res.value, { stream: true });
+    }
+  }
+
+  try {
+    for (let idx = 0; idx < reqs.length; idx++) {
+      const [step, req] = reqs[idx];
+      await writer.write(encoder.encode(JSON.stringify(req) + "\n"));
+      let rx;
+      try {
+        rx = await readJsonLine(2500);
+      } catch (e) {
+        rx = { v: 1, id: req.id, ok: false, error: e.message };
+      }
+      frames.push({ step, tx: req, rx });
+      if (!rx.ok) break;
+      if (idx > 0 && idx + 1 < reqs.length && intervalS > 0) {
+        await new Promise((r) => setTimeout(r, intervalS * 1000));
+      }
+    }
+  } finally {
+    writer.releaseLock();
+    reader.releaseLock();
+  }
+
+  const passed = frames.length > 0 && frames.every((f) => f.rx && f.rx.ok === true);
+  const errFrame = frames.find((f) => !f.rx || !f.rx.ok);
+  return {
+    source: "WebSerial (COM)",
+    fault_mode: "hardware_live",
+    passed,
+    error: errFrame ? errFrame.rx.error : null,
+    advice: passed
+      ? `实物通信验证通过！（浏览器直连串口，共完成 ${frames.length} 帧交互，CRC 校验正常）`
+      : `实物通信未通过（${errFrame?.rx?.error || "comm_error"}）。请检查 USB 连接与 SDA/SCL 接线。`,
+    frames,
+  };
+}
+
+async function executeHardwareRun(port, plan, count, intervalS) {
+  if (port === "__WEB_SERIAL__") {
+    return await runViaWebSerial(plan, count, intervalS);
+  }
+  const resp = await fetch("/api/serial/run", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ port, plan, count, interval_s: intervalS }),
+  });
+  const data = await resp.json();
+  if (!resp.ok || !data.ok) throw new Error(data.error || "串口验证失败");
+  return data.simulation;
 }
 
 async function runSimulation() {
@@ -573,18 +687,19 @@ async function runSimulation() {
     : '<span class="pill pill-info">正在运行 USB CDC v1 仿真...</span>';
 
   try {
-    const endpoint = mode === "serial" ? "/api/serial/run" : "/api/simulate";
-    const reqBody = mode === "serial"
-      ? { port, plan: state.result.plan, count: 3, interval_s: 0.8 }
-      : { plan: state.result.plan, fault };
-    const resp = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(reqBody),
-    });
-    const data = await resp.json();
-    if (!resp.ok || !data.ok) throw new Error(data.error || "验证失败");
-    const sim = data.simulation;
+    let sim;
+    if (mode === "serial") {
+      sim = await executeHardwareRun(port, state.result.plan, 3, 0.8);
+    } else {
+      const resp = await fetch("/api/simulate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan: state.result.plan, fault }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) throw new Error(data.error || "验证失败");
+      sim = data.simulation;
+    }
     const vrefFrame = (sim.frames || []).find((f) => f.step === "check_vtref");
     const sensorFrame = [...(sim.frames || [])].reverse().find((f) => f.rx && f.rx.ok && f.rx.result && f.rx.result.temperature_C !== undefined);
 
@@ -683,15 +798,8 @@ async function toggleLiveSync() {
   while (state.liveSync.active) {
     round += 1;
     try {
-      const resp = await fetch("/api/serial/run", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ port, plan: state.result.plan, count: 1, interval_s: 0.2 }),
-      });
-      const data = await resp.json();
+      const sim = await executeHardwareRun(port, state.result.plan, 1, 0.2);
       if (!state.liveSync.active) break;
-      if (!resp.ok || !data.ok) throw new Error(data.error || "串口读取失败");
-      const sim = data.simulation;
       const newFrames = (sim.frames || []).filter((f) => round === 1 || f.step !== "bridge_info");
       newFrames.forEach((f) => {
         state.liveSync.frames.push({ ...f, step: `${f.step}#${round}` });
@@ -881,6 +989,9 @@ if ($("simTransportMode")) {
 }
 if ($("refreshPortsBtn")) {
   $("refreshPortsBtn").addEventListener("click", refreshSerialPorts);
+}
+if ($("webSerialBtn")) {
+  $("webSerialBtn").addEventListener("click", connectWebSerial);
 }
 if ($("liveSyncBtn")) {
   $("liveSyncBtn").addEventListener("click", toggleLiveSync);

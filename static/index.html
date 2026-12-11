@@ -452,9 +452,10 @@
                     <option value="vref_missing">注入故障: VTref 掉电保护</option>
                     <option value="sda_scl_swapped">注入故障: SDA/SCL 反接</option>
                   </select>
-                  <span id="serialPortControls" style="display:none; align-items:center; gap:6px;">
+                  <span id="serialPortControls" style="display:none; align-items:center; gap:6px; flex-wrap:wrap;">
                     <select id="serialPortSelect" aria-label="选择串口"></select>
                     <button type="button" id="refreshPortsBtn" class="btn btn-sm">刷新串口</button>
+                    <button type="button" id="webSerialBtn" class="btn btn-gold btn-sm">浏览器直连本机串口 (COM)</button>
                     <button type="button" id="liveSyncBtn" class="btn btn-emerald btn-sm">开始实时同步</button>
                   </span>
                   <button type="button" id="runSimBtn" class="btn btn-primary btn-sm">运行仿真测试</button>
