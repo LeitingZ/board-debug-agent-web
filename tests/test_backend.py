@@ -157,6 +157,10 @@ class HttpServerTests(unittest.TestCase):
         examples = json.loads(ex_raw)["examples"]
         self.assertGreaterEqual(len(examples), 3)
 
+        status, ports_raw = self._get("/api/serial/ports")
+        self.assertEqual(status, 200)
+        self.assertIn("ports", json.loads(ports_raw))
+
         # Upload PCB via base64 endpoint (tmp117-after.xml has Pin3/Pin4 SCL/SDA swapped)
         xml_bytes = (ROOT / "samples" / "tmp117-after.xml").read_bytes()
         status, parse_raw = self._post("/api/parse-pcb", {
