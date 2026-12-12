@@ -20,7 +20,7 @@ class MeasurementTests(unittest.TestCase):
         self.assertEqual(result['plan']['hardware_profile'], 'aht20_bench')
         self.assertEqual(result['plan']['gpio_map']['i2c_sda'], 4)
         self.assertEqual(result['plan']['gpio_map']['i2c_scl'], 5)
-        self.assertIn('sda=Pin(4)', result['software']['files']['firmware/main.py'])
+        self.assertIn('sda=machine.Pin(4)', result['software']['files']['firmware/main.py'])
         self.assertIn('voltage_measured', result['software']['files']['firmware/protocol.py'])
 
     def test_generated_firmware_has_executable_board_metadata(self):
