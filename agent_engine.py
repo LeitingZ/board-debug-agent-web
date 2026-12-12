@@ -275,6 +275,13 @@ def run_codesign_agent(prompt_text, parsed_pcb=None, options=None, llm_cfg=None)
                 plan["sensors"].append(s.upper())
         plan["buses"] = sorted(set(plan["buses"]))
 
+    # The purchased bare development board uses GP4/GP5 and has no VTref ADC circuit.
+    if plan["buses"] == ["I2C"] and plan["sensors"] == ["AHT20"] and plan["logic_voltage"] == "3.3V":
+        plan["hardware_profile"] = "aht20_bench"
+        plan["gpio_map"] = dict(plan["gpio_map"], i2c_sda=4, i2c_scl=5)
+    else:
+        plan["hardware_profile"] = "custom_fixture_draft"
+
     trace.append({
         "step": 2,
         "name": "AI Agent 软硬件协同规划",
@@ -311,6 +318,15 @@ def run_codesign_agent(prompt_text, parsed_pcb=None, options=None, llm_cfg=None)
     })
 
     wiring_table = _build_wiring_table(plan, parsed_pcb)
+    if plan["hardware_profile"] == "aht20_bench":
+        for row in wiring_table:
+            if row["signal"] == "SDA":
+                row.update(bridge_terminal="RP2040 GP4", mcu_gpio="GP4 (I2C0_SDA)")
+            elif row["signal"] == "SCL":
+                row.update(bridge_terminal="RP2040 GP5", mcu_gpio="GP5 (I2C0_SCL)")
+            elif row["signal"] == "VTref":
+                row.update(bridge_terminal="RP2040 3V3 → VDD", mcu_gpio="板载供电，电压未测量")
+
 
     safety_warnings = [d["message"] for d in pcb_diag if d.get("level") in ("warning", "error")]
     if llm_enrichment and llm_enrichment.get("safety_warnings"):

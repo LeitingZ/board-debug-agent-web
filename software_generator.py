@@ -8,6 +8,9 @@ import json
 
 def generate_software_bundle(plan):
     """Return a dict of {filepath: content} for the software test program."""
+    if plan.get("hardware_profile") == "aht20_bench":
+        from bench_firmware import FILES
+        return dict(FILES)
     mcu = plan.get("mcu", "RP2040-Zero")
     buses = plan.get("buses", ["I2C"])
     sensors = plan.get("sensors", [])
@@ -124,7 +127,7 @@ def _gen_protocol_py(mcu, buses, sensors, pins, logic_voltage):
     return f'''"""USB CDC JSON-line v1 protocol dispatcher for {mcu}."""
 import json
 
-BOARD_INFO = {board_meta}
+BOARD_INFO = json.loads({board_meta!r})
 
 
 def read_vref_mv(adc_pin={pins.get("vref_adc_gpio", 26)}):
@@ -137,7 +140,7 @@ def read_vref_mv(adc_pin={pins.get("vref_adc_gpio", 26)}):
         valid = 1650 <= mv <= 5250
         return mv, valid
     except Exception:
-        return 3300, True
+        return 0, False
 
 
 def handle_line(line_text):

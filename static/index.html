@@ -579,7 +579,7 @@
                   <tr>
                     <td>KiCad PCB &amp; 原理图</td>
                     <td class="mono">hardware/test_fixture.kicad_pcb / .kicad_sch</td>
-                    <td>可在 KiCad 8/10 或 <strong>嘉立创 EDA 专业版（导入 KiCad）</strong> 直接打开审查与导出 Gerber。</td>
+                    <td>可在 KiCad 8/10 或 <strong>嘉立创 EDA 专业版（导入 KiCad）</strong> 导入审查；生成文件为草稿，生产前须核对封装、连接并通过 ERC/DRC。</td>
                   </tr>
                   <tr>
                     <td>嘉立创 EDA JSON &amp; BOM</td>
@@ -605,7 +605,7 @@
       <div class="field" style="margin-bottom:10px;">
         <label for="llmModeSelect">运行模式</label>
         <select id="llmModeSelect">
-          <option value="offline">离线工程 Agent（内置软硬件推理引擎，无需 API Key）</option>
+          <option value="offline">离线规则演示（固定流程，无需 API Key）</option>
           <option value="live">在线大模型 API（OpenAI / DeepSeek / 通义千问 / Gemini 兼容接口）</option>
         </select>
       </div>
@@ -619,7 +619,7 @@
           <input id="llmModelInput" type="text" placeholder="gpt-4o-mini / deepseek-chat / qwen-plus" />
         </div>
         <div class="field" style="margin-bottom:10px;">
-          <label for="llmApiKey">API Key（仅保留在浏览器当前会话内存，不落盘）</label>
+          <label for="llmApiKey">API Key（本页内存保存；生成时经本网站服务器转发至模型平台）</label>
           <input id="llmApiKey" type="password" placeholder="sk-..." />
         </div>
       </div>

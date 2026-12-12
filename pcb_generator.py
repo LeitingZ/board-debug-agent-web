@@ -184,6 +184,10 @@ def generate_pcb_bundle(plan):
     }
 
     return {
+        "status": "engineering_draft",
+        "erc_verified": False,
+        "drc_verified": False,
+        "bom_verified": False,
         "files": {
             "hardware/test_fixture.kicad_pcb": kicad_pcb,
             "hardware/test_fixture.kicad_sch": kicad_sch,
@@ -412,7 +416,9 @@ def _render_hardware_md(plan, components, swap_warning):
         if swap_warning else ""
     )
     rows = "\n".join(f"| {c['ref']} | {c['value']} | {c['lcsc']} | {c['desc']} |" for c in components)
-    return f"""# 硬件测试夹具板 PCB 设计说明 ({target})
+    return f"""# 硬件测试夹具板 PCB 设计草稿 ({target})
+
+> 当前为自动生成的设计草稿。封装尺寸、引脚映射、BOM 料号、原理图符号与连接、布线均须在 EDA 中复核；尚无 ERC/DRC 或制造验证记录。\n> `jlc_eda_pcb.json` 为项目内部数据交换结构，尚未验证可作为嘉立创 EDA 原生工程直接导入。
 
 - **主控测试桥**: `{mcu}`
 - **覆盖通信总线**: `{buses}`

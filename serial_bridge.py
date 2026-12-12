@@ -9,6 +9,7 @@ import os
 import re
 import subprocess
 import time
+from measurement_validation import validate_frames
 
 
 PORT_RE = re.compile(r"^(COM\d+|/dev/tty[\w.-]+)$", re.IGNORECASE)
@@ -148,15 +149,14 @@ def run_hardware_cdc(port, plan=None, count=3, interval_s=1.0):
     except ImportError:
         frames = _run_via_dotnet(clean_port, requests_list, interval_s)
 
-    passed = bool(frames) and all(f.get("rx", {}).get("ok") is True for f in frames)
-    error_reason = None
-    for f in frames:
-        if not f.get("rx", {}).get("ok"):
-            error_reason = f.get("rx", {}).get("error") or "hardware_comm_error"
-            break
+    try:
+        validate_frames(frames, count, op)
+        passed, error_reason = True, None
+    except ValueError as exc:
+        passed, error_reason = False, str(exc)
 
     advice = (
-        f"实物通信验证通过！（串口 {clean_port}，共完成 {len(frames)} 帧交互，CRC 校验正常）"
+        f"实物通信验证通过！（串口 {clean_port}，完成 {count} 次传感器读取并校验）"
         if passed else
         f"实物通信未通过（{clean_port}: {error_reason}）。请检查 USB 连接、3.3V 供电、共地及 GP4/SDA、GP5/SCL 接线。"
     )
