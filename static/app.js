@@ -1,4 +1,5 @@
 import { PCBViewer } from "/static/pcb-renderer.js";
+import { validateReply, validateFrames } from "/static/measurement-validation.js";
 
 const state = {
   parsedPcb: null,
@@ -530,33 +531,35 @@ function renderSchematicSvg(preview, plan) {
 async function refreshSerialPorts() {
   const sel = $("serialPortSelect");
   if (!sel) return;
+  const previous = sel.value;
+  let ports = [];
   try {
     const resp = await fetch("/api/serial/ports");
     const data = await resp.json();
-    const ports = data.ports || [];
-    sel.innerHTML = "";
-    if (state.webSerialPort) {
-      const wsOpt = document.createElement("option");
-      wsOpt.value = "__WEB_SERIAL__";
-      wsOpt.textContent = "本机浏览器直连串口 (Web Serial 已授权)";
-      sel.appendChild(wsOpt);
-    }
-    if (!ports.length && !state.webSerialPort) {
-      const opt = document.createElement("option");
-      opt.value = "";
-      opt.textContent = "云端无本地串口 · 请点右侧「浏览器直连本机串口」";
-      sel.appendChild(opt);
-    } else {
-      ports.forEach((p) => {
-        const opt = document.createElement("option");
-        opt.value = p.port;
-        opt.textContent = `${p.port} (${p.description})`;
-        sel.appendChild(opt);
-      });
-    }
+    ports = data.ports || [];
   } catch (err) {
-    console.error("Failed to list serial ports", err);
+    console.warn("服务器串口列表暂不可用，可继续使用浏览器直连。");
   }
+  sel.innerHTML = "";
+  if (state.webSerialPort) {
+    const opt = document.createElement("option");
+    opt.value = "__WEB_SERIAL__";
+    opt.textContent = "本机浏览器直连串口（已授权）";
+    sel.appendChild(opt);
+  }
+  ports.forEach((p) => {
+    const opt = document.createElement("option");
+    opt.value = p.port;
+    opt.textContent = `${p.port} (${p.description})`;
+    sel.appendChild(opt);
+  });
+  if (!ports.length && !state.webSerialPort) {
+    const opt = document.createElement("option");
+    opt.value = "";
+    opt.textContent = "请点「浏览器直连本机串口」选择设备";
+    sel.appendChild(opt);
+  }
+  if ([...sel.options].some((opt) => opt.value === previous)) sel.value = previous;
 }
 
 async function connectWebSerial() {
@@ -579,24 +582,19 @@ async function connectWebSerial() {
 
 async function runViaWebSerial(plan, count, intervalS) {
   const port = state.webSerialPort;
-  if (!port) throw new Error("请先点击「浏览器直连本机串口」选择 COM 口。");
-  if (!port.readable || !port.writable) {
-    await port.open({ baudRate: 115200 });
-  }
-  const sensors = (plan && plan.sensors) || [];
-  const op = sensors.includes("TMP117") && !sensors.includes("AHT20") ? "read_tmp117" : "read_aht20";
-  const reqs = [["bridge_info", { v: 1, id: 1, op: "info" }]];
-  for (let i = 0; i < count; i++) {
-    reqs.push([`${op}_${i + 1}`, { v: 1, id: i + 2, op }]);
-  }
-
-  const encoder = new TextEncoder();
-  const decoder = new TextDecoder();
-  const writer = port.writable.getWriter();
-  const reader = port.readable.getReader();
+  if (!port) throw new Error("请先点击「浏览器直连本机串口」选择设备。");
+  if (state.serialBusy) throw new Error("串口正在读取，请等待当前任务完成。");
+  state.serialBusy = true;
+  let writer, reader;
   let buf = "";
   const frames = [];
-
+  const sensors = (plan && plan.sensors) || [];
+  const op = sensors.includes("TMP117") && !sensors.includes("AHT20") ? "read_tmp117" : "read_aht20";
+  count = Math.max(1, Math.min(10, Math.trunc(count)));
+  const reqs = [["bridge_info", {v: 1, id: 1, op: "info"}]];
+  for (let i = 0; i < count; i++) reqs.push([`${op}_${i + 1}`, {v: 1, id: i + 2, op}]);
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
   async function readJsonLine(timeoutMs = 2500) {
     const deadline = Date.now() + timeoutMs;
     while (true) {
@@ -605,49 +603,60 @@ async function runViaWebSerial(plan, count, intervalS) {
         const line = buf.slice(0, nl).trim();
         buf = buf.slice(nl + 1);
         if (line) return JSON.parse(line);
+        continue;
       }
-      const rem = deadline - Date.now();
-      if (rem <= 0) throw new Error("serial_timeout");
-      const res = await Promise.race([
-        reader.read(),
-        new Promise((_, rej) => setTimeout(() => rej(new Error("serial_timeout")), rem)),
-      ]);
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) throw new Error("serial_timeout");
+      let timer;
+      let res;
+      try {
+        res = await Promise.race([
+          reader.read(),
+          new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("serial_timeout")), remaining); }),
+        ]);
+      } finally { clearTimeout(timer); }
       if (res.done) throw new Error("serial_closed");
-      buf += decoder.decode(res.value, { stream: true });
+      buf += decoder.decode(res.value, {stream: true});
+      if (buf.length > 8192) throw new Error("reply_too_long");
     }
   }
-
   try {
+    if (!port.readable || !port.writable) await port.open({baudRate: 115200});
+    writer = port.writable.getWriter();
+    reader = port.readable.getReader();
     for (let idx = 0; idx < reqs.length; idx++) {
       const [step, req] = reqs[idx];
       await writer.write(encoder.encode(JSON.stringify(req) + "\n"));
       let rx;
       try {
-        rx = await readJsonLine(2500);
-      } catch (e) {
-        rx = { v: 1, id: req.id, ok: false, error: e.message };
+        rx = await readJsonLine();
+        validateReply(req, rx);
+      } catch (err) {
+        frames.push({step, tx: req, rx, validation_error: err.message});
+        break;
       }
-      frames.push({ step, tx: req, rx });
-      if (!rx.ok) break;
-      if (idx > 0 && idx + 1 < reqs.length && intervalS > 0) {
-        await new Promise((r) => setTimeout(r, intervalS * 1000));
-      }
+      frames.push({step, tx: req, rx});
+      if (idx > 0 && idx + 1 < reqs.length && intervalS > 0) await new Promise((resolve) => setTimeout(resolve, intervalS * 1000));
     }
   } finally {
-    writer.releaseLock();
-    reader.releaseLock();
+    try {
+      if (reader) { try { await reader.cancel(); } finally { reader.releaseLock(); } }
+    } finally {
+      try { if (writer) writer.releaseLock(); }
+      finally {
+        try { if (port.readable || port.writable) await port.close(); }
+        finally { state.serialBusy = false; }
+      }
+    }
   }
-
-  const passed = frames.length > 0 && frames.every((f) => f.rx && f.rx.ok === true);
-  const errFrame = frames.find((f) => !f.rx || !f.rx.ok);
+  let error = frames.find((frame) => frame.validation_error)?.validation_error || null;
+  if (!error) {
+    try { validateFrames(frames, count, op); } catch (err) { error = err.message; }
+  }
   return {
-    source: "WebSerial (COM)",
-    fault_mode: "hardware_live",
-    passed,
-    error: errFrame ? errFrame.rx.error : null,
-    advice: passed
-      ? `实物通信验证通过！（浏览器直连串口，共完成 ${frames.length} 帧交互，CRC 校验正常）`
-      : `实物通信未通过（${errFrame?.rx?.error || "comm_error"}）。请检查 USB 连接与 SDA/SCL 接线。`,
+    timestamp: new Date().toISOString(), source: "browser_usb_serial", fault_mode: "hardware_live",
+    passed: !error, error,
+    advice: error ? `实物读取未通过（${error}），请检查串口、固件和接线。` : `实物读取通过，${count} 次传感器数据已校验。`,
     frames,
   };
 }
@@ -748,8 +757,8 @@ async function runSimulation() {
       txDiv.className = "sim-line sim-tx";
       txDiv.textContent = `[${f.step}] TX -> ${JSON.stringify(f.tx)}`;
       const rxDiv = document.createElement("div");
-      rxDiv.className = "sim-line " + (f.rx.ok ? "sim-rx-ok" : "sim-rx-err");
-      rxDiv.textContent = `[${f.step}] RX <- ${JSON.stringify(f.rx)}`;
+      rxDiv.className = "sim-line " + (f.rx?.ok && !f.validation_error ? "sim-rx-ok" : "sim-rx-err");
+      rxDiv.textContent = `[${f.step}] RX <- ${JSON.stringify(f.rx)}${f.validation_error ? " · " + f.validation_error : ""}`;
       logEl.appendChild(txDiv);
       logEl.appendChild(rxDiv);
     });
@@ -861,8 +870,8 @@ function renderSimWaveform(sim, vrefFrame) {
   if (!wfEl) return;
   const frames = sim.frames || [];
   const isLiveHw = sim.fault_mode === "hardware_live" && !vrefFrame;
-  const mv = isLiveHw ? 3300 : (vrefFrame?.rx?.result?.mv ?? 0);
-  const valid = isLiveHw ? sim.passed : Boolean(vrefFrame?.rx?.result?.valid);
+  const mv = vrefFrame?.rx?.result?.mv ?? 0;
+  const valid = Boolean(vrefFrame?.rx?.result?.valid);
   const pct = Math.max(2, Math.min(100, Math.round((mv / 5500) * 100)));
   const vrefLabel = isLiveHw
     ? `<strong style="color:#6ee7b7;">板载 3.3V 演示供电 (实物 ${escapeHtml(sim.source)})</strong>`
@@ -872,7 +881,7 @@ function renderSimWaveform(sim, vrefFrame) {
   let pulses = "";
   frames.forEach((f, idx) => {
     const x = 10 + idx * segWidth;
-    const color = f.rx.ok ? "#10b981" : "#ef4444";
+    const color = f.rx?.ok && !f.validation_error ? "#10b981" : "#ef4444";
     const mid = x + segWidth * 0.45;
     pulses += `
       <polyline points="${x},26 ${x+6},26 ${x+8},10 ${mid},10 ${mid+2},26 ${x+segWidth-6},26" fill="none" stroke="${color}" stroke-width="1.6"/>
@@ -883,11 +892,11 @@ function renderSimWaveform(sim, vrefFrame) {
   wfEl.style.display = "block";
   wfEl.innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; color:#94a3b8; margin-bottom:6px;">
-      <span class="mono">LOGIC BUS TIMING (USB CDC JSON v1)</span>
+      <span class="mono">CDC 交互示意（非逻辑分析仪实测波形）</span>
       <span class="mono">${vrefLabel}</span>
     </div>
     <div style="height:6px; background:#111927; border-radius:3px; overflow:hidden; margin-bottom:6px;">
-      <div style="width:${pct}%; height:100%; background:${valid ? "linear-gradient(90deg,#06b6d4,#10b981)" : "#ef4444"};"></div>
+      <div style="width:${isLiveHw ? 0 : pct}%; height:100%; background:${valid ? "linear-gradient(90deg,#06b6d4,#10b981)" : "#ef4444"};"></div>
     </div>
     <svg viewBox="0 0 ${Math.max(700, 20 + frames.length * segWidth)} 44" width="100%" height="44" xmlns="http://www.w3.org/2000/svg">${pulses}</svg>
   `;
